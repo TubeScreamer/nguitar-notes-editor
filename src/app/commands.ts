@@ -1,0 +1,91 @@
+import { correctChordLine } from '../core/chords';
+import { correctPart } from '../core/parts';
+import { kindOf, line, newTab, setRepeat, type Block, type Kind } from '../core/song';
+import { written } from '../core/tab';
+import { END, elementOf, focusBlock, focusColumn, render, repaint, widthForNewTab } from './sheet';
+import { blocks, changed, remember, state } from './state';
+
+/** Changes to the song that several parts of the screen ask for. */
+
+export type LineKind = Exclude<Kind, 'title'>;
+/** The order the Tab key goes through. */
+const KINDS: LineKind[] = ['text', 'chords', 'tab', 'section'];
+
+const newBlock = (kind: LineKind): Block => (kind === 'tab' ? newTab(widthForNewTab()) : line('', kind));
+export const isEmpty = (block: Block) => (block.type === 'tab' ? !written(block).length : !block.text.trim());
+
+export function insertAfter(index: number, ...added: Block[]): void {
+  blocks().splice(index + 1, 0, ...added);
+  render();
+  focusBlock(index + 1);
+}
+
+export function changeKind(index: number, kind: LineKind): void {
+  const block = blocks()[index];
+  if (kind === kindOf(state.song, index)) return focusBlock(index, { caret: END });
+  remember();
+  if (index === 0) return insertAfter(0, newBlock(kind));
+  if (isEmpty(block)) {
+    blocks()[index] = newBlock(kind);
+    render();
+    return focusBlock(index);
+  }
+  if (kind === 'tab' || block.type === 'tab') return insertAfter(index, newBlock(kind));
+  const caret = (elementOf(index) as HTMLTextAreaElement).selectionStart;
+  block.type = kind;
+  block.fixed = kind === 'text';
+  if (kind === 'chords') block.text = correctChordLine(block.text);
+  if (kind === 'section') block.text = correctPart(block.text);
+  render();
+  focusBlock(index, { caret });
+}
+
+export function nextKind(index: number, back: boolean): void {
+  const at = KINDS.indexOf(kindOf(state.song, index) as LineKind);
+  changeKind(index, KINDS[(at + (back ? 3 : 1)) % KINDS.length]);
+}
+
+/** Adds a part heading with an empty line under it. */
+export function addPart(name: string): void {
+  remember();
+  const index = state.active;
+  const replaces = index > 0 && blocks()[index].type !== 'tab' && isEmpty(blocks()[index]);
+  const at = replaces ? index : index + 1;
+  blocks().splice(at, replaces ? 1 : 0, line(name, 'section'), line());
+  render();
+  focusBlock(at + 1);
+}
+
+/** Goes to the chord line above a word, making one when there is none. */
+export function chordAbove(index: number, caret: number): void {
+  const block = blocks()[index];
+  if (block.type === 'tab') return;
+  const word = block.text.lastIndexOf(' ', caret - 1) + 1;
+  const above = blocks()[index - 1];
+  remember();
+  if (index > 1 && above.type !== 'tab' && (isEmpty(above) || kindOf(state.song, index - 1) === 'chords')) {
+    if (isEmpty(above)) blocks()[index - 1] = line('', 'chords');
+    render();
+    return focusColumn(index - 1, word, true);
+  }
+  blocks().splice(index, 0, line('', 'chords'));
+  render();
+  focusColumn(index, word, true);
+}
+
+export function changeRepeat(count: number): void {
+  remember();
+  setRepeat(state.song, state.active, count);
+  const block = blocks()[state.active];
+  if (block.type !== 'tab') (elementOf(state.active) as HTMLTextAreaElement).value = block.text;
+  repaint(state.active);
+  changed();
+}
+
+/** Goes on below a tab: to the empty line there, or to a new one. */
+export function leaveTab(index: number): void {
+  const next = blocks()[index + 1];
+  if (next && next.type !== 'tab' && isEmpty(next)) return focusBlock(index + 1);
+  remember();
+  insertAfter(index, line());
+}
