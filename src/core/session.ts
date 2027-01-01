@@ -1,4 +1,4 @@
-import { line, type Block, type LineType, type Song } from './song';
+import { MAX_REPEAT, line, newCursor, type Block, type LineType, type Song } from './song';
 import { DOC_WIDTH, NO_LIMIT, emptyColumn, isSign, written, type Cell } from './tab';
 import { TUNINGS, type Tuning } from './tunings';
 
@@ -11,7 +11,6 @@ const VERSION = 1;
 
 export const MIN_WIDTH = 24;
 export const MAX_WIDTH = 400;
-const MAX_REPEAT = 99;
 const FRET = /^[\dxhpbr/\\]*$/;
 const LINE_TYPES: readonly string[] = ['text', 'chords', 'section'] satisfies LineType[];
 
@@ -50,7 +49,7 @@ export function unpackBlock(value: unknown): Block | null {
     if (!columns) return null;
     const width = value.w === NO_LIMIT ? NO_LIMIT : within(value.w, MIN_WIDTH, MAX_WIDTH, DOC_WIDTH);
     if (!columns.length) columns.push(emptyColumn());
-    return { type: 'tab', columns, repeat: within(value.rep, 1, MAX_REPEAT, 1), width, cursor: { column: 0, row: 2, fresh: true }, anchor: null };
+    return { type: 'tab', columns, repeat: within(value.rep, 1, MAX_REPEAT, 1), width, cursor: newCursor(), anchor: null };
   }
   if (!isText(value.t) || !LINE_TYPES.includes(value.t) || !isText(value.s)) return null;
   return { ...line(value.s.replace(/[\r\n]+/g, ' '), value.t as LineType), ...(value.lock === true && { fixed: true }) };

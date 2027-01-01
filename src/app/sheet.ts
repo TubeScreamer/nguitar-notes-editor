@@ -1,5 +1,6 @@
 import { kindOf, line } from '../core/song';
 import { DOC_WIDTH } from '../core/tab';
+import { tidyChord } from '../core/tab-edit';
 import { charWidth, sheet } from './dom';
 import { mountLine, paintLine } from './line-view';
 import { paintSelection } from './selection';
@@ -48,6 +49,7 @@ export function activate(index: number): void {
   state.active = index;
   const left = blocks()[before];
   if (left?.type === 'tab') {
+    tidyChord(left);
     left.anchor = null;
     repaint(before);
   }
@@ -104,13 +106,23 @@ const SHEET_MARGINS = 142;
 export const fittingWidth = () => Math.max(40, Math.min(DOC_WIDTH, Math.floor((sheet.clientWidth - SHEET_MARGINS) / charWidth)));
 export const widthForNewTab = () => state.tabWidth ?? fittingWidth();
 
-function showStep(isDifferent: boolean): void {
-  if (!isDifferent) return;
+/** Undoes or redoes a change and puts the cursor where the change was. */
+function take(step: () => boolean): void {
+  const before = blocks();
+  if (!step()) return;
   render();
-  focusBlock(state.active, { caret: END });
+  const [old, now] = [before[state.active], blocks()[state.active]];
+  const areLines = old && old.type !== 'tab' && now.type !== 'tab';
+  focusBlock(state.active, { caret: areLines ? endOfChange(old.text, now.text) : END });
 }
-export const undo = () => showStep(stepBack());
-export const redo = () => showStep(stepForward());
+export const undo = () => take(stepBack);
+export const redo = () => take(stepForward);
+
+function endOfChange(before: string, now: string): number {
+  let same = 0;
+  while (same < Math.min(before.length, now.length) && before.at(-1 - same) === now.at(-1 - same)) same++;
+  return now.length - same;
+}
 
 /** Goes on writing at the end of the song. */
 export function insertAfterLast(): void {

@@ -57,6 +57,3 @@ export function songItems(song: Song): Item[] {
   while (items.length > 1 && isEmpty(items.at(-1)!)) items.pop();
   return items;
 }
-
-export const songText = (song: Song) => asText(songItems(song), song.tuning);
-export const songHtml = (song: Song) => asHtml(songItems(song), song.tuning);

@@ -112,8 +112,8 @@ export function deleteSelected(): void {
   const { mode, left, right } = state.selection;
   const indexes = selectedIndexes();
   if (mode === 'lines') {
-    blocks().splice(indexes[0], indexes.length);
-    if (!blocks().length) blocks().push(line());
+    const title = indexes[0] === 0 ? [line()] : []; // a song always has its title line
+    blocks().splice(indexes[0], indexes.length, ...title);
   } else
     for (const i of indexes) {
       const block = blocks()[i];
@@ -191,7 +191,7 @@ function dragInTab(event: MouseEvent, index: number, from: Place): void {
   const place = placeAt(document.elementFromPoint(event.clientX, event.clientY));
   if (!place || tab.type !== 'tab' || (tab.cursor.column === place.column && tab.cursor.row === place.row)) return;
   tab.anchor ??= from;
-  tab.cursor = { ...place, fresh: true };
+  Object.assign(tab.cursor, place, { fresh: true });
   focusBlock(index, { scroll: false });
 }
 

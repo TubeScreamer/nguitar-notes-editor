@@ -28,6 +28,13 @@ export function tidyChord(tab: Tab): void {
   if (tab.cursor.row === CHORD_ROW && cell && !isSign(cell)) cell.chord = cell.chord.trim().split(/\s+/).map(correctChord).join(' ');
 }
 
+/** Puts the cursor somewhere else, and ends a selection. */
+export function goTo(tab: Tab, place: Partial<Place>): void {
+  tidyChord(tab);
+  tab.anchor = null;
+  Object.assign(tab.cursor, place, { fresh: true });
+}
+
 export function moveOn(tab: Tab): void {
   tidyChord(tab);
   tab.cursor.column++;
@@ -59,6 +66,7 @@ function currentColumn(tab: Tab): Column {
 export function enterKey(tab: Tab, key: string): string | null {
   const { cursor } = tab;
   const onStrings = cursor.row >= 0;
+  if (onStrings) cursor.string = cursor.row;
   if (onStrings && (key === '|' || key === ':')) {
     if (isBlank(tab.columns[cursor.column])) tab.columns[cursor.column] = key;
     else tab.columns.splice(++cursor.column, 0, key);
@@ -123,8 +131,7 @@ export function pressFret(tab: Tab, string: number, fret: number, stack: boolean
     if (isSign(cell) || (hasNotes(cell) && !cursor.fresh)) column = openNext(tab);
     column.notes[string] = String(fret);
   }
-  cursor.row = string;
-  cursor.fresh = false;
+  Object.assign(cursor, { row: string, string, fresh: false });
 }
 
 export interface Range {
@@ -152,6 +159,54 @@ export function toggleEffect(tab: Tab, effect: string): void {
   for (const column of columns) column.effect = remove ? '' : effect;
 }
 
+/** The Tab key: one empty column between two notes. Backwards it only goes back. */
+export function leaveGap(tab: Tab, back: boolean): void {
+  const { cursor } = tab;
+  if (back) return goTo(tab, { column: Math.max(0, cursor.column - 1) });
+  const wasNote = cursor.row >= 0 && hasNotes(tab.columns[cursor.column]);
+  moveOn(tab);
+  if (wasNote) moveOn(tab);
+}
+
+/** Goes up to write above the current note, or above the note just played when this column is empty. */
+export function goAbove(tab: Tab, row: number): void {
+  const { cursor } = tab;
+  const before = tab.columns[cursor.column - 1];
+  const column = isBlank(tab.columns[cursor.column]) && before && hasNotes(before) ? cursor.column - 1 : cursor.column;
+  cursor.string = cursor.row;
+  goTo(tab, { column, row });
+}
+
+/** Done above the strings: on to the next note, unless what was written still waits for its own. */
+export function goBackDown(tab: Tab): void {
+  if (hasNotes(tab.columns[tab.cursor.column])) moveOn(tab);
+  goTo(tab, { row: tab.cursor.string });
+}
+
+/** Backspace: the last character here, or else the empty column or sign itself. */
+export function eraseBack(tab: Tab): void {
+  const { cursor } = tab;
+  const cell = tab.columns[cursor.column];
+  const value = readAt(cell, cursor.row);
+  if (value) writeAt(cell as Column, cursor.row, value.slice(0, -1));
+  else {
+    if (isSign(cell) || isBlank(cell)) tab.columns.splice(cursor.column, 1);
+    cursor.column = Math.max(0, cursor.column - 1);
+  }
+  cursor.fresh = false;
+  keepOpenEnd(tab);
+}
+
+/** Delete: everything at this place, or else the empty column or sign itself. */
+export function deleteHere(tab: Tab): void {
+  const { cursor } = tab;
+  const cell = tab.columns[cursor.column];
+  if (isSign(cell) || isBlank(cell)) tab.columns.splice(cursor.column, 1);
+  else writeAt(cell, cursor.row, '');
+  cursor.fresh = true;
+  keepOpenEnd(tab);
+}
+
 /** Selects the bar the cursor is in. */
 export function selectBar(tab: Tab): void {
   const at = tab.cursor.column;
@@ -162,7 +217,7 @@ export function selectBar(tab: Tab): void {
   while (right < tab.columns.length - 1 && !isSign(tab.columns[right + 1])) right++;
   if (right === tab.columns.length - 1 && right > left && isBlank(tab.columns[right])) right--;
   tab.anchor = { column: left, row: FIRST_ROW };
-  tab.cursor = { column: right, row: LAST_ROW, fresh: true };
+  Object.assign(tab.cursor, { column: right, row: LAST_ROW, fresh: true });
 }
 
 export interface CopiedCells {
@@ -194,8 +249,7 @@ export function cutCells(tab: Tab): void {
   else
     for (const cell of tab.columns.slice(range.left, range.right + 1))
       if (!isSign(cell)) for (let r = range.top; r <= range.bottom; r++) writeAt(cell, r, '');
-  tab.cursor = { column: range.left, row: range.top, fresh: true };
-  tab.anchor = null;
+  goTo(tab, { column: range.left, row: range.top });
   keepOpenEnd(tab);
 }
 
@@ -210,7 +264,7 @@ function rowShift(from: CopiedCells, to: Place): number {
 /** Pastes at the cursor, or right after the selected notes. When something is already there, it makes room first. */
 export function pasteCells(tab: Tab, copied: CopiedCells): void {
   const selected = selectedRange(tab);
-  if (selected) tab.cursor = { column: selected.right + 1, row: selected.top, fresh: true };
+  if (selected) goTo(tab, { column: selected.right + 1, row: selected.top });
   const start = tab.cursor.column;
   const shift = rowShift(copied, tab.cursor);
   const taken = copied.cells.some((cell, i) => {
@@ -227,7 +281,6 @@ export function pasteCells(tab: Tab, copied: CopiedCells): void {
     if (isSign(cell)) tab.columns[at] = cell;
     else for (let r = copied.top; r <= copied.bottom; r++) if (readAt(cell, r)) writeAt(tab.columns[at] as Column, r + shift, readAt(cell, r));
   });
-  tab.cursor = { ...tab.cursor, column: start + copied.cells.length, fresh: true };
-  tab.anchor = null;
+  goTo(tab, { column: start + copied.cells.length });
   keepOpenEnd(tab);
 }

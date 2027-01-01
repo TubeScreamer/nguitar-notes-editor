@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { songHtml, songText } from '../../src/core/output';
+import { asHtml, asText, songItems } from '../../src/core/output';
 import { exampleSong, line, newSong, type Song } from '../../src/core/song';
+
+const songText = (song: Song) => asText(songItems(song), song.tuning);
+const songHtml = (song: Song) => asHtml(songItems(song), song.tuning);
 
 test('the example as plain text', () => {
   expect(songText(exampleSong())).toBe(`Example song

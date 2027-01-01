@@ -133,6 +133,53 @@ test('changing the tuning renames the strings and keeps the frets', async ({ edi
   expect(await editor.text()).toBe('Title\neb|-----|\nBb|-----|\nGb|-5-7-|\nDb|-----|\nAb|-----|\nEb|-----|');
 });
 
+test('a click behind the last note goes on there and replaces nothing', async ({ editor }) => {
+  await startTab(editor);
+  await editor.keys('579', 'Enter', 'words');
+  const fill = (await editor.line(1).locator('.string').nth(2).locator('.fill').boundingBox())!;
+  await editor.page.mouse.click(fill.x + 60, fill.y + 8);
+  await editor.keys('3');
+  expect(await notes(editor)).toBe('G|-5-7-9-3');
+});
+
+test('after a double click on a bar, typing goes on where it was clicked', async ({ editor, page }) => {
+  await startTab(editor);
+  await editor.keys('57', ...Array(3).fill('ArrowDown'), '3');
+  const clicked = editor.line(1).locator('.cell[data-column="0"][data-row="2"]');
+  await clicked.dblclick();
+  await editor.keys('Escape');
+  await expect(page.locator('.cell.cursor')).toHaveAttribute('data-row', '2');
+  await clicked.dblclick();
+  await editor.keys('8');
+  expect([await notes(editor), await notes(editor, 'E')]).toEqual(['G|-8-7', 'E|---3']);
+});
+
+test('the mouse does not damage a chord that is being written', async ({ editor, page }) => {
+  await startTab(editor);
+  await editor.keys('5', 'c', 'emin7');
+  await editor.tool('Hammer-on').click();
+  await editor.keys('7');
+  await expect(editor.line(1).locator('.lane.chord')).toContainText('Em7');
+  expect(await notes(editor)).toBe('G|-5h7');
+  await editor.keys('Space', '9', 'c', 'amin');
+  await page.getByRole('button', { name: 'B string fret 3' }).click();
+  expect(await editor.text()).toMatch(/^ +Em7 Am$/m);
+});
+
+test('the cursor comes back to the string that was played in this tab', async ({ editor }) => {
+  await startTab(editor);
+  await editor.keys(...Array(3).fill('ArrowDown'), '5');
+  await editor.line(1).locator('.lane.chord .cell').first().click();
+  await editor.keys('am', 'Enter', '7');
+  expect(await notes(editor, 'E')).toBe('E|-5-7');
+});
+
+test('undo puts the cursor back, so the next note does not join the one before', async ({ editor }) => {
+  await startTab(editor);
+  await editor.keys('1', 'Space', '5', 'ControlOrMeta+z', '2');
+  expect(await notes(editor)).toBe('G|-1-2');
+});
+
 test('erasing: a digit, then the column, then the empty tab itself', async ({ editor }) => {
   await startTab(editor);
   await editor.keys('5', 'Space', '12', 'Backspace');

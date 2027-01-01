@@ -1,11 +1,11 @@
 import { escapeHtml as esc } from '../core/output';
 import { MAX_WIDTH, MIN_WIDTH } from '../core/session';
-import { LANES, DOC_WIDTH, NO_LIMIT, countLabel, endOn, endsWithSign, hasNotes, isBlank, isSign, laneText, layout, noteWidth, printed, room, signOn, type Cell, type Row } from '../core/tab';
-import { LAST_ROW, FIRST_ROW, cutCells, enterKey, insertColumn, keepOpenEnd, moveOn, pressFret, readAt, selectBar, selectedRange, tidyChord, toggleEffect } from '../core/tab-edit';
+import { LANES, DOC_WIDTH, NO_LIMIT, countLabel, endOn, endsWithSign, isBlank, isSign, laneText, layout, noteWidth, printed, room, signOn, type Cell, type Row } from '../core/tab';
+import { FIRST_ROW, LAST_ROW, cutCells, deleteHere, enterKey, eraseBack, goAbove, goBackDown, goTo, insertColumn, keepOpenEnd, leaveGap, moveOn, pressFret, readAt, selectBar, selectedRange, tidyChord, toggleEffect } from '../core/tab-edit';
 import { stringNames } from '../core/tunings';
 import { line, type Place, type Tab } from '../core/song';
 import { isEmpty, leaveTab, nextKind } from './commands';
-import { $, charWidth, hasCommand, icon, latinKey, sheet, toast } from './dom';
+import { $, charWidth, hasCommand, latinKey, sheet, toast } from './dom';
 import { fretboardHtml } from './fretboard';
 import { selectLines, startTabDrag } from './selection';
 import { END, activate, elementOf, fittingWidth, focusBlock, render } from './sheet';
@@ -75,7 +75,7 @@ function rowHtml(tab: Tab, cells: Cell[], row: Row, { open, active, width, last 
   const look = (column: number, r: number) =>
     selected(column, r) ? ' selected' : !active || range || cursor.column !== column ? '' : cursor.row === r ? ' cursor' : ' beside';
   const at = (column: number, r: number) => `data-column="${column}" data-row="${r}"`;
-  const end = row.items.at(-1)?.index ?? 0;
+  const end = last ? tab.columns.length - 1 : row.items.at(-1)!.index; // behind the last note typing goes on
 
   const lanes = LANES.map((lane, i) => {
     const r = i + FIRST_ROW;
@@ -169,6 +169,15 @@ document.addEventListener('mouseup', () => {
 
 // ---------- mouse ----------
 
+/** Where a bar was double-clicked. Typing goes on there and not in the corner of the selection. */
+let barPlace: Place | null = null;
+
+function leaveSelection(tab: Tab): void {
+  if (tab.anchor && barPlace) goTo(tab, barPlace);
+  tab.anchor = null;
+  barPlace = null;
+}
+
 /** The place in a tab under an element, also for the empty space behind a row. */
 export function placeAt(target: Element | null): Place | null {
   const cell = target?.closest<HTMLElement>('[data-column]');
@@ -195,9 +204,11 @@ function onMouseDown(event: MouseEvent, index: number): void {
   }
   event.preventDefault();
   if (state.selection) selectLines(null);
-  tab.anchor = event.shiftKey ? (tab.anchor ?? { column: tab.cursor.column, row: tab.cursor.row }) : null;
-  tab.cursor = { ...place, fresh: true };
+  const anchor = event.shiftKey ? (tab.anchor ?? { column: tab.cursor.column, row: tab.cursor.row }) : null;
+  goTo(tab, place);
+  tab.anchor = anchor;
   const isSecondClick = event.detail === 2;
+  barPlace = isSecondClick ? place : null;
   if (isSecondClick) selectBar(tab);
   focusBlock(index, { scroll: false });
   if (!isSecondClick) startTabDrag(index, place);
@@ -221,9 +232,13 @@ export function useTabButton(event: MouseEvent): void {
     toggleEffect(tab, effect);
   } else if (key !== undefined || fret !== undefined) {
     remember();
-    if (key !== undefined) enter(tab, key);
-    else pressFret(tab, Number(string), Number(fret), event.shiftKey || state.stacking);
-    tab.anchor = null;
+    leaveSelection(tab);
+    tidyChord(tab);
+    if (key === undefined) pressFret(tab, Number(string), Number(fret), event.shiftKey || state.stacking);
+    else {
+      if (tab.cursor.row < 0) goTo(tab, { row: tab.cursor.string }); // these belong on a string
+      enter(tab, key);
+    }
   } else return;
   redraw(index);
   elementOf(index)!.focus({ preventScroll: true });
@@ -252,11 +267,11 @@ export function mountTab(element: HTMLElement, index: number): void {
 
 /** Letters that go to a row above the note. */
 const ROW_KEYS: Record<string, number> = { t: -3, c: -2, e: -1 };
-/** The string to come back to from a row above. */
-let stringBefore = 2;
+/** Some Mac keyboards need the Option key for these. */
+const WITH_OPTION = /^[|\\~]$/;
 
 function onKey(event: KeyboardEvent, index: number): void {
-  if (hasCommand(event) || event.altKey || event.isComposing) return;
+  if (hasCommand(event) || (event.altKey && !WITH_OPTION.test(event.key)) || event.isComposing) return;
   if (!useKey(event, index)) return;
   event.preventDefault();
   if (blocks()[index]?.type === 'tab' && state.active === index && !state.selection) redraw(index);
@@ -275,25 +290,26 @@ function useKey(event: KeyboardEvent, index: number): boolean {
   switch (key) {
     case 'Tab':
       if (empty) nextKind(index, shiftKey);
-      else leaveGap(tab, shiftKey);
-      return true;
-    case 'Enter':
-      tidyChord(tab);
-      tab.anchor = null;
-      if (cursor.row >= 0 || empty) leaveTab(index);
       else {
-        if (hasNotes(here)) moveOn(tab); // the next note, unless this chord still waits for its own
-        Object.assign(cursor, { row: stringBefore, fresh: true });
+        if (!shiftKey) remember();
+        leaveSelection(tab);
+        leaveGap(tab, shiftKey);
       }
       return true;
+    case 'Enter':
+      leaveSelection(tab);
+      tidyChord(tab);
+      if (cursor.row < 0 && !empty) goBackDown(tab);
+      else leaveTab(index);
+      return true;
     case 'Escape':
-      tab.anchor = null;
+      leaveSelection(tab);
       return true;
     case ' ':
       remember();
+      leaveSelection(tab);
       if (cursor.row === FIRST_ROW && readAt(here, FIRST_ROW)) enter(tab, ' ');
       else moveOn(tab);
-      tab.anchor = null;
       return true;
     case 'Backspace':
     case 'Delete':
@@ -310,7 +326,7 @@ function useKey(event: KeyboardEvent, index: number): boolean {
     toggleEffect(tab, '~');
     return true;
   }
-  tab.anchor = null;
+  leaveSelection(tab);
   if (cursor.row < 0) {
     remember();
     enter(tab, key);
@@ -330,6 +346,7 @@ function useKey(event: KeyboardEvent, index: number): boolean {
 
 function moveCursor(tab: Tab, key: string, selecting: boolean, index: number): boolean {
   const { cursor } = tab;
+  barPlace = null;
   const leaves = !selecting && ((key === 'ArrowUp' && cursor.row === FIRST_ROW) || (key === 'ArrowDown' && cursor.row === LAST_ROW));
   tab.anchor = selecting ? (tab.anchor ?? { column: cursor.column, row: cursor.row }) : null;
   tidyChord(tab);
@@ -350,77 +367,8 @@ function moveCursor(tab: Tab, key: string, selecting: boolean, index: number): b
   return true;
 }
 
-/** The Tab key: one empty column between two notes. */
-function leaveGap(tab: Tab, back: boolean): void {
-  const { cursor } = tab;
-  if (back) {
-    cursor.column = Math.max(0, cursor.column - 1);
-    cursor.fresh = true;
-  } else {
-    remember();
-    const wasNote = cursor.row >= 0 && hasNotes(tab.columns[cursor.column]);
-    moveOn(tab);
-    if (wasNote) moveOn(tab);
-  }
-  tab.anchor = null;
-}
-
-function goAbove(tab: Tab, row: number): void {
-  const { cursor } = tab;
-  stringBefore = cursor.row;
-  const before = tab.columns[cursor.column - 1];
-  if (isBlank(tab.columns[cursor.column]) && before && hasNotes(before)) cursor.column--; // the note just played
-  Object.assign(cursor, { row, fresh: true });
-}
-
-function eraseBack(tab: Tab): void {
-  const { cursor } = tab;
-  const cell = tab.columns[cursor.column];
-  const value = readAt(cell, cursor.row);
-  if (value && !isSign(cell)) {
-    if (cursor.row < 0) cell[LANES[cursor.row - FIRST_ROW]] = value.slice(0, -1);
-    else cell.notes[cursor.row] = value.slice(0, -1);
-  } else {
-    if ((isSign(cell) || isBlank(cell)) && tab.columns.length > 1) tab.columns.splice(cursor.column, 1);
-    cursor.column = Math.max(0, cursor.column - 1);
-  }
-  cursor.fresh = false;
-}
-
-function deleteHere(tab: Tab): void {
-  const { cursor } = tab;
-  const cell = tab.columns[cursor.column];
-  if (isSign(cell) || isBlank(cell)) tab.columns.splice(cursor.column, 1);
-  else if (cursor.row < 0) cell[LANES[cursor.row - FIRST_ROW]] = '';
-  else cell.notes[cursor.row] = '';
-  cursor.fresh = true;
-}
-
 function replaceWithLine(index: number): void {
   blocks()[index] = line();
   render();
   focusBlock(index);
 }
-
-export const TECHNIQUES = [['h', 'Hammer-on'], ['p', 'Pull-off'], ['/', 'Slide up'], ['\\', 'Slide down'], ['b', 'Bend'], ['r', 'Release'], ['x', 'Muted'], ['|', 'Bar line'], [':', 'Repeat sign']] as const;
-export const EFFECTS = [['~', 'Vibrato'], ['P.M.', 'Palm mute'], ['A.H.', 'Artificial harmonic'], ['N.H.', 'Natural harmonic'], ['P.S.', 'Pitch shift'], ['T', 'Tap'], ['let ring', 'Let ring']] as const;
-
-/** The header row for the tab the cursor is in. */
-export function tabTools(tab: Tab): string {
-  const cell = tab.columns[tab.cursor.column];
-  const effect = isSign(cell) ? '' : cell.effect;
-  const noLimit = tab.width === NO_LIMIT;
-  const button = (content: string, name: string, data: string, pressed?: boolean) =>
-    `<button class="key" tabindex="-1" ${data} aria-label="${name}" data-tip="${name}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${content}</button>`;
-  const techniques = TECHNIQUES.map(([key, name]) => button(key === ':' ? ':||' : key, name, `data-key="${esc(key)}" data-tip-key="${esc(key)}"`));
-  const effects = EFFECTS.map(([value, name]) => button(value, name, `data-effect="${value}"`, effect === value));
-  const wide = (name: string, symbol: string, data: string, pressed: boolean) =>
-    `<button class="button square" tabindex="-1" ${data} aria-pressed="${pressed}" aria-label="${name}" data-tip="${name}">${icon(symbol)}<span class="when-wide">${name}</span></button>`;
-  const ending = tab.anchor
-    ? copyButtons()
-    : `<div class="stepper" role="group" aria-label="Grid width"><span>Width</span><button class="button" tabindex="-1" data-width="-4" aria-label="Narrower">${icon('minus')}</button><strong>${noLimit ? 'Any' : tab.width}</strong><button class="button" tabindex="-1" data-width="4" aria-label="Wider">${icon('plus')}</button></div>` +
-      wide('One long line', 'long', 'data-width="0"', noLimit) + wide('Fretboard', 'neck', 'data-neck', state.fretboard);
-  return `<span class="group-name">On the note</span>${techniques.join('')}<span class="divider"></span><span class="group-name">Above the note</span>${effects.join('')}<span class="spacer"></span><span class="divider"></span>${ending}`;
-}
-
-export const copyButtons = () => `<button class="button" data-do="copy">${icon('copy')}Copy</button><button class="button" data-do="cut">${icon('cut')}Cut</button>`;

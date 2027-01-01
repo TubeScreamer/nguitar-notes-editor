@@ -118,6 +118,17 @@ test('only the chords are copied from chords, words and a tab', async ({ editor 
   expect((await editor.copied(() => editor.tool('Copy only the chords').click())).text).toBe('Am  F\nDm');
 });
 
+test('a song keeps its title line when the title is deleted, and takes a cut title back', async ({ editor }) => {
+  await editor.keys('Song', 'Enter', 'tab', 'Enter', '5');
+  await editor.line(0).click();
+  await editor.keys('Shift+ArrowDown', 'ControlOrMeta+x');
+  await expect(editor.line(0)).toHaveClass(/title/);
+  await expect(editor.line(0)).toHaveValue('');
+  await expect(editor.line(1)).toHaveClass(/tab/);
+  await editor.keys('ControlOrMeta+v');
+  await expect(editor.line(0)).toHaveValue('Song');
+});
+
 test('selected lines are deleted, and Escape only ends the selection', async ({ editor, page }) => {
   await verse(editor);
   await editor.line(1).click();

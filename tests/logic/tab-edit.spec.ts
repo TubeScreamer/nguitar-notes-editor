@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { newTab, type Tab } from '../../src/core/song';
-import { isSign, written } from '../../src/core/tab';
-import { copyCells, cutCells, enterKey, moveOn, pasteCells, pressFret, selectBar, selectedRange, toggleEffect } from '../../src/core/tab-edit';
+import { emptyColumn, isSign, written } from '../../src/core/tab';
+import { copyCells, cutCells, deleteHere, enterKey, eraseBack, goAbove, goBackDown, goTo, leaveGap, moveOn, pasteCells, pressFret, selectBar, selectedRange, toggleEffect } from '../../src/core/tab-edit';
 
 /** Types on the G string. A space moves on to the next column, as in the editor. */
 function typed(keys: string, tab: Tab = newTab(68)): Tab {
@@ -11,7 +11,7 @@ function typed(keys: string, tab: Tab = newTab(68)): Tab {
 const onString = (tab: Tab, string: number) => written(tab).map((cell) => (isSign(cell) ? cell : cell.notes[string] || '.')).join(' ');
 const select = (tab: Tab, from: [number, number], to: [number, number]) => {
   tab.anchor = { column: from[0], row: from[1] };
-  tab.cursor = { column: to[0], row: to[1], fresh: true };
+  Object.assign(tab.cursor, { column: to[0], row: to[1], fresh: true });
 };
 
 const digits: [keys: string, notes: string][] = [
@@ -34,7 +34,7 @@ test('a technique without a fret before it is refused and changes nothing', () =
 test('notes on several strings stack in one column', () => {
   const tab = newTab(68);
   for (const [row, fret] of [[5, '5'], [4, '7'], [3, '7']] as const) {
-    tab.cursor = { column: 0, row, fresh: true };
+    goTo(tab, { column: 0, row });
     enterKey(tab, fret);
   }
   expect(written(tab)).toHaveLength(1);
@@ -89,15 +89,51 @@ test('cutting whole columns closes the gap, cutting some strings leaves it', () 
   expect([onString(strings, 2), onString(strings, 3)]).toEqual(['. . .', '. . 3']);
 });
 
+test('the Tab key leaves one empty column between two notes', () => {
+  const tab = typed('5');
+  leaveGap(tab, false);
+  typed('7', tab);
+  expect(onString(tab, 2)).toBe('5 . 7');
+  leaveGap(tab, true);
+  expect(tab.cursor.column).toBe(1);
+});
+
+test('Backspace takes the last character, Delete the whole note, and both then the empty column', () => {
+  const back = typed('5 12');
+  for (const notes of ['5 1', '5', '5']) {
+    eraseBack(back);
+    expect(onString(back, 2)).toBe(notes);
+  }
+  const whole = typed('5h7 9');
+  goTo(whole, { column: 0 });
+  deleteHere(whole);
+  expect(onString(whole, 2)).toBe('. 9');
+  deleteHere(whole);
+  expect(onString(whole, 2)).toBe('9');
+  deleteHere(whole);
+  deleteHere(whole);
+  expect(whole.columns).toEqual([emptyColumn()]);
+});
+
+test('writing above belongs to the note just played, and afterwards the cursor is back on its string', () => {
+  const tab = newTab(68);
+  goTo(tab, { row: 5 });
+  typed('3 ', tab);
+  goAbove(tab, -2);
+  for (const key of 'emin7') enterKey(tab, key);
+  goBackDown(tab);
+  expect(tab.columns[0]).toMatchObject({ chord: 'Em7' });
+  expect(tab.cursor).toMatchObject({ column: 1, row: 5 });
+});
+
 test('copied strings can be pasted lower, and pasting over notes makes room first', () => {
   const tab = typed('5 7');
   select(tab, [0, 2], [1, 2]);
   const copied = copyCells(tab);
-  tab.cursor = { column: 0, row: 4, fresh: true };
-  tab.anchor = null;
+  goTo(tab, { column: 0, row: 4 });
   pasteCells(tab, copied);
   expect([onString(tab, 2), onString(tab, 4)]).toEqual(['5 7', '5 7']);
-  tab.cursor = { column: 0, row: 2, fresh: true };
+  goTo(tab, { column: 0, row: 2 });
   pasteCells(tab, copied);
   expect(onString(tab, 2)).toBe('5 7 5 7');
 });

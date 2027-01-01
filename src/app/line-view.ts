@@ -25,6 +25,8 @@ export function paintLine(element: HTMLTextAreaElement, index: number): void {
 
 /** While a chord line is being edited, the chords behind the caret keep their places. */
 let editingChords = false;
+/** Where the last typed letter went. Letters typed on from there belong to the same step back. */
+let typedTo: number | null = null;
 
 export function mountLine(element: HTMLTextAreaElement, index: number): void {
   element.rows = 1;
@@ -33,27 +35,31 @@ export function mountLine(element: HTMLTextAreaElement, index: number): void {
   paintLine(element, index);
   element.addEventListener('focus', () => {
     editingChords = kindOf(state.song, index) === 'chords';
+    typedTo = null;
     if (state.selection) selectLines(null);
     activate(index);
     paintLine(element, index);
   });
   element.addEventListener('blur', () => {
-    if (isDrawing()) return;
+    // the window or browser tab lost the focus, not the line: the owner will go on here
+    if (isDrawing() || document.activeElement === element) return;
     tidyLine(state.song, index);
     element.value = lineAt(index).text;
     paintLine(element, index);
     changed();
   });
-  element.addEventListener('input', () => onInput(element, index));
+  element.addEventListener('input', (event) => onInput(event as InputEvent, element, index));
   element.addEventListener('keydown', (event) => onKey(event, element, index));
 }
 
-function onInput(element: HTMLTextAreaElement, index: number): void {
+function onInput(event: InputEvent, element: HTMLTextAreaElement, index: number): void {
   const edited = lineAt(index);
   const before = edited.text;
   const wereChords = kindOf(state.song, index) === 'chords';
   const caret = element.selectionStart;
-  remember();
+  const isLetter = event.inputType === 'insertText' && !!event.data?.trim();
+  if (!isLetter || typedTo !== caret - 1) remember();
+  typedTo = isLetter ? caret : null;
   if (element.value.includes('\n')) return splitLines(element.value, index);
   let text = element.value;
   if (wereChords || editingChords) text = keepChordsInPlace(before, text, caret);
@@ -83,19 +89,32 @@ function splitLines(text: string, index: number): void {
 }
 
 function onKey(event: KeyboardEvent, element: HTMLTextAreaElement, index: number): void {
-  if (event.isComposing || hasCommand(event)) return;
-  const { key, shiftKey, altKey } = event;
+  if (event.isComposing || hasCommand(event) || !useKey(event, element, index)) return;
+  event.preventDefault();
+}
+
+/** Returns whether the key means something else here than in any other text field. */
+function useKey({ key, shiftKey, altKey }: KeyboardEvent, element: HTMLTextAreaElement, index: number): boolean {
   const { selectionStart: start, selectionEnd: end } = element;
-  const handled = altKey
-    ? key === 'ArrowUp' && index > 0 && (chordAbove(index, start), true)
-    : key === 'Tab'
-      ? (onTabKey(element, index, shiftKey), true)
-      : key === 'Enter'
-        ? (onEnter(element, index), true)
-        : key === 'Backspace'
-          ? start === 0 && end === 0 && index > 0 && (joinWithPrevious(index), true)
-          : key.startsWith('Arrow') && onArrow(key, shiftKey, element, index);
-  if (handled) event.preventDefault();
+  if (altKey) {
+    if (key !== 'ArrowUp' || index === 0) return false;
+    chordAbove(index, start);
+    return true;
+  }
+  switch (key) {
+    case 'Tab':
+      onTabKey(element, index, shiftKey);
+      return true;
+    case 'Enter':
+      onEnter(element, index);
+      return true;
+    case 'Backspace':
+      if (start > 0 || end > 0 || index === 0) return false;
+      joinWithPrevious(index);
+      return true;
+    default:
+      return key.startsWith('Arrow') && onArrow(key, shiftKey, element, index);
+  }
 }
 
 function onTabKey(element: HTMLTextAreaElement, index: number, back: boolean): void {
@@ -115,6 +134,11 @@ function onEnter(element: HTMLTextAreaElement, index: number): void {
     blocks()[index] = newTab(widthForNewTab());
     render();
     return focusBlock(index);
+  }
+  if (index > 0 && element.selectionEnd === 0 && text.trim()) {
+    blocks().splice(index, 0, line()); // room above; the line itself stays what it is
+    render();
+    return focusBlock(index + 1);
   }
   lineAt(index).text = text.slice(0, element.selectionStart);
   tidyLine(state.song, index);
@@ -138,6 +162,11 @@ function joinWithPrevious(index: number): void {
     }
     return focusBlock(index - 1);
   }
+  if (index > 1 && !previous.text.trim()) {
+    blocks().splice(index - 1, 1); // the line itself stays what it is
+    render();
+    return focusBlock(index - 1);
+  }
   const caret = previous.text.length;
   previous.text += here.text;
   blocks().splice(index, 1);
@@ -145,7 +174,7 @@ function joinWithPrevious(index: number): void {
   focusBlock(index - 1, { caret });
 }
 
-const ONE_ROW = 60; // pixels; a wrapped line is taller and moves its own cursor
+const ONE_ROW = 45; // pixels; the title needs 37, and two rows of words 48
 
 function onArrow(key: string, shift: boolean, element: HTMLTextAreaElement, index: number): boolean {
   const { selectionStart: start, selectionEnd: end, value } = element;
@@ -155,7 +184,8 @@ function onArrow(key: string, shift: boolean, element: HTMLTextAreaElement, inde
     return vertical;
   }
   if (vertical) {
-    if (element.scrollHeight >= ONE_ROW) return false;
+    const isAtEdge = start === end && start === (key === 'ArrowUp' ? 0 : value.length);
+    if (element.scrollHeight >= ONE_ROW && !isAtEdge) return false; // inside a wrapped line
     const to = index + (key === 'ArrowUp' ? -1 : 1);
     const target = blocks()[to];
     if (!target) return key === 'ArrowDown';

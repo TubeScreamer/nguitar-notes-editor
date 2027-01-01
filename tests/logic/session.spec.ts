@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { readClip, writeClip, type Clip } from '../../src/core/clip';
-import { songText } from '../../src/core/output';
+import { asText, songItems } from '../../src/core/output';
 import { readSession, writeSession } from '../../src/core/session';
 import { line, newTab, type Song, type Tab } from '../../src/core/song';
 import { NO_LIMIT, emptyColumn } from '../../src/core/tab';
 import { enterKey } from '../../src/core/tab-edit';
+
+const songText = (song: Song) => asText(songItems(song), song.tuning);
 
 function fullSong(): Song {
   const tab = newTab(44);

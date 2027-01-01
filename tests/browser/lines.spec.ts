@@ -135,6 +135,55 @@ test('too many steps back can be taken again, until something new is typed', asy
   await expect(editor.headerButton('Redo')).toBeDisabled();
 });
 
+test('undo takes back a word at a time and leaves the cursor where the change was', async ({ editor }) => {
+  await editor.keys('Title', 'Enter', 'hello big world', ...Array(6).fill('ArrowLeft'), 'xyz', 'ControlOrMeta+z');
+  await expect(editor.line(1)).toHaveValue('hello big world');
+  await editor.keys('ger');
+  await expect(editor.line(1)).toHaveValue('hello bigger world');
+});
+
+test('a long text can be undone from its beginning', async ({ editor }) => {
+  await editor.keys('Title', 'Enter', 'keep this', 'Enter');
+  await editor.keys('word '.repeat(80));
+  for (let i = 0; i < 170; i++) await editor.keys('ControlOrMeta+z');
+  await expect(editor.line(0)).toHaveValue('');
+});
+
+test('spaces typed for the next chord stay when the song is saved, copied, or the window changes', async ({ editor, page, context }) => {
+  await editor.keys('Title', 'Enter', 'Tab', 'am', 'Tab');
+  await editor.headerButton('Copy for Google Docs').click();
+  const other = await context.newPage();
+  await other.bringToFront();
+  await page.bringToFront();
+  await editor.keys('f');
+  await expect(editor.line(1)).toHaveValue('Am  F');
+});
+
+test('Enter and Backspace at the start of a line keep the type set by hand', async ({ editor }) => {
+  await editor.keys('Title', 'Enter');
+  await editor.choose('Part', 'Another name');
+  await editor.keys('Crazy middle', ...Array(12).fill('ArrowLeft'), 'Enter');
+  await expect(editor.line(1)).toHaveClass(/text/);
+  await expect(editor.line(2)).toHaveValue('Crazy middle');
+  await expect(editor.line(2)).toHaveClass(/section/);
+  await editor.keys('Backspace');
+  await expect(editor.line(1)).toHaveValue('Crazy middle');
+  await expect(editor.line(1)).toHaveClass(/section/);
+});
+
+test('the arrows go through a wrapped line and out of it', async ({ editor, page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await editor.keys('Title', 'Enter', 'many words in a long line of lyrics '.repeat(6), 'Enter', 'last');
+  await editor.keys('ArrowUp');
+  await expect(editor.line(1)).toBeFocused();
+  for (let i = 0; i < 6; i++) await editor.keys('ArrowUp');
+  await expect(editor.line(0)).toBeFocused();
+  await editor.keys('ArrowDown', 'ArrowDown');
+  await expect(editor.line(1)).toBeFocused();
+  for (let i = 0; i < 4; i++) await editor.keys('ArrowDown');
+  await expect(editor.line(2)).toBeFocused();
+});
+
 test('shortcuts and tab letters work while another alphabet is switched on', async ({ editor, page }) => {
   const press = (key: string, code: string, ctrlKey = false) =>
     page.evaluate((init) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })), { key, code, ctrlKey });

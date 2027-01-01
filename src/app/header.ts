@@ -1,7 +1,8 @@
 import { escapeHtml as esc } from '../core/output';
 import { isChordLine, notChords } from '../core/chords';
 import { PARTS } from '../core/parts';
-import { kindOf, repeatOf } from '../core/song';
+import { kindOf, repeatOf, type Tab } from '../core/song';
+import { NO_LIMIT, isSign } from '../core/tab';
 import type { Tuning } from '../core/tunings';
 import { hasUnsavedChanges, session } from './autosave';
 import { copySelection, copySong, cutSelection } from './clipboard';
@@ -13,7 +14,7 @@ import { onMenuChoice, setUpMenus } from './menus';
 import { deleteSelected, selectedIndexes } from './selection';
 import { END, elementOf, focusBlock, redo, render, undo } from './sheet';
 import { activeTab, blocks, canRedo, canUndo, changed, onChange, remember, state } from './state';
-import { copyButtons, tabTools, useTabButton } from './tab-view';
+import { useTabButton } from './tab-view';
 import { setUpTips } from './tips';
 
 const header = $('header');
@@ -77,6 +78,29 @@ function toolsForNow(): string {
   const tab = activeTab();
   return tab ? tabTools(tab) : `<span class="hint">${hintForLine()}</span>`;
 }
+
+const TECHNIQUES = [['h', 'Hammer-on'], ['p', 'Pull-off'], ['/', 'Slide up'], ['\\', 'Slide down'], ['b', 'Bend'], ['r', 'Release'], ['x', 'Muted'], ['|', 'Bar line'], [':', 'Repeat sign']] as const;
+const EFFECTS = [['~', 'Vibrato'], ['P.M.', 'Palm mute'], ['A.H.', 'Artificial harmonic'], ['N.H.', 'Natural harmonic'], ['P.S.', 'Pitch shift'], ['T', 'Tap'], ['let ring', 'Let ring']] as const;
+
+/** The header row for the tab the cursor is in. */
+function tabTools(tab: Tab): string {
+  const cell = tab.columns[tab.cursor.column];
+  const effect = isSign(cell) ? '' : cell.effect;
+  const noLimit = tab.width === NO_LIMIT;
+  const button = (content: string, name: string, data: string, pressed?: boolean) =>
+    `<button class="key" tabindex="-1" ${data} aria-label="${name}" data-tip="${name}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${content}</button>`;
+  const techniques = TECHNIQUES.map(([key, name]) => button(key === ':' ? ':||' : key, name, `data-key="${esc(key)}" data-tip-key="${esc(key)}"`));
+  const effects = EFFECTS.map(([value, name]) => button(value, name, `data-effect="${value}"`, effect === value));
+  const wide = (name: string, symbol: string, data: string, pressed: boolean) =>
+    `<button class="button square" tabindex="-1" ${data} aria-pressed="${pressed}" aria-label="${name}" data-tip="${name}">${icon(symbol)}<span class="when-wide">${name}</span></button>`;
+  const ending = tab.anchor
+    ? copyButtons()
+    : `<div class="stepper" role="group" aria-label="Grid width"><span>Width</span><button class="button" tabindex="-1" data-width="-4" aria-label="Narrower">${icon('minus')}</button><strong>${noLimit ? 'Any' : tab.width}</strong><button class="button" tabindex="-1" data-width="4" aria-label="Wider">${icon('plus')}</button></div>` +
+      wide('One long line', 'long', 'data-width="0"', noLimit) + wide('Fretboard', 'neck', 'data-neck', state.fretboard);
+  return `<span class="group-name">On the note</span>${techniques.join('')}<span class="divider"></span><span class="group-name">Above the note</span>${effects.join('')}<span class="spacer"></span><span class="divider"></span>${ending}`;
+}
+
+const copyButtons = () => `<button class="button" data-do="copy">${icon('copy')}Copy</button><button class="button" data-do="cut">${icon('cut')}Cut</button>`;
 
 function hintForLine(): string {
   const block = blocks()[state.active];

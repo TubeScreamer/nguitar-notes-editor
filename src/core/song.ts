@@ -23,7 +23,10 @@ export interface Place {
 export interface Cursor extends Place {
   /** Just arrived here: the next digit replaces what is there instead of joining it. */
   fresh: boolean;
+  /** The string played last, to come back to from a row above the strings. */
+  string: number;
 }
+export const newCursor = (): Cursor => ({ column: 0, row: 2, fresh: true, string: 2 });
 
 export interface Tab {
   type: 'tab';
@@ -43,13 +46,13 @@ export interface Song {
   blocks: Block[];
 }
 
-const MAX_REPEAT = 99;
+export const MAX_REPEAT = 99;
 const COUNT = /\s[x×](\d+)\s*$/;
 
 export const line = (text = '', type: LineType = 'text'): Line => ({ type, text });
 export const newSong = (tuning: Tuning = 'std'): Song => ({ tuning, blocks: [line()] });
 export const newTab = (width: number): Tab => ({
-  type: 'tab', columns: [emptyColumn()], repeat: 1, width, cursor: { column: 0, row: 2, fresh: true }, anchor: null,
+  type: 'tab', columns: [emptyColumn()], repeat: 1, width, cursor: newCursor(), anchor: null,
 });
 
 export function kindOf(song: Song, index: number): Kind {

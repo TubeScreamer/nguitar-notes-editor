@@ -38,7 +38,7 @@ interface Snapshot {
   song: string;
   active: number;
 }
-const MAX_STEPS = 300;
+const MAX_STEPS = 1000;
 const past: Snapshot[] = [];
 const future: Snapshot[] = [];
 
@@ -48,7 +48,7 @@ const snapshot = (): Snapshot => ({ content: writeSession(state.song), song: JSO
 export function remember(): void {
   const now = snapshot();
   future.length = 0;
-  if (past.at(-1)?.content === now.content) return;
+  if (past.at(-1)?.content === now.content) past.pop(); // only the cursor has moved since
   past.push(now);
   if (past.length > MAX_STEPS) past.shift();
 }

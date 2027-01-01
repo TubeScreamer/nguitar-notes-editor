@@ -7,6 +7,7 @@ export const COMMAND = IS_MAC ? 'Cmd' : 'Ctrl';
 export const forThisKeyboard = (text: string) => text.replaceAll('Ctrl/Cmd', COMMAND).replaceAll('Alt', IS_MAC ? 'Option' : 'Alt');
 /** The key that was pressed, as a Latin letter also while another alphabet is switched on. */
 export function latinKey({ key, code, shiftKey }: KeyboardEvent): string {
+  if (code === 'Slash' && key === '.') return '/'; // as on Hebrew and Russian keyboards
   const isOtherAlphabet = /^\p{L}$/u.test(key) && !/^\p{Script=Latin}$/u.test(key);
   if (!isOtherAlphabet || !code.startsWith('Key')) return key;
   return shiftKey ? code.slice(3) : code.slice(3).toLowerCase();

@@ -83,7 +83,7 @@ function paste(clip: Clip): void {
     state.selection = null;
   }
   if (clip.kind === 'cells') pasteNotes(clip);
-  else if (clip.kind === 'lines') pasteLines(clip.blocks);
+  else if (clip.kind === 'lines') pasteLines(clip.blocks, clip.title);
   else if (state.active > 0 && isWordsAt(state.active)) pasteBox(clip);
   else pasteLines(clip.rows.map((row) => line(row.text, row.type)));
 }
@@ -104,18 +104,18 @@ function pasteNotes(clip: Clip & { kind: 'cells' }): void {
   const added = newTab(NO_LIMIT);
   pasteCells(added, clip);
   added.width = state.tabWidth ?? added.width;
-  added.cursor = { column: 0, row: 0, fresh: true };
+  Object.assign(added.cursor, { column: 0, row: 0 });
   place(index, [added]);
 }
 
-function pasteLines(copied: Block[]): void {
-  if (copied.length) place(state.active, copied);
+function pasteLines(copied: Block[], withTitle = false): void {
+  if (copied.length) place(state.active, copied, withTitle);
 }
 
-/** Puts blocks after this one, or in its place when it is an empty line. */
-function place(index: number, added: Block[]): void {
-  const isOnlyLine = blocks().length === 1;
-  const replaces = blocks()[index].type !== 'tab' && !isWordsAt(index) && (index > 0 || (isOnlyLine && added[0].type !== 'tab'));
+/** Puts blocks after this one, or in its place when it is an empty line. An empty title takes a title, or the first line of all. */
+function place(index: number, added: Block[], withTitle = false): void {
+  const fitsTitle = withTitle || (blocks().length === 1 && added[0].type !== 'tab');
+  const replaces = blocks()[index].type !== 'tab' && !isWordsAt(index) && (index > 0 || fitsTitle);
   const at = replaces ? index : index + 1;
   blocks().splice(at, replaces ? 1 : 0, ...added);
   render();
