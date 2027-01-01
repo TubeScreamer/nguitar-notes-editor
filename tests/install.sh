@@ -23,7 +23,8 @@ stub google-chrome 'printf "%s\n" "$@" > "$CALLED"'
 stub open 'printf "%s\n" "$@" > "$CALLED"'
 export CALLED="$work/called"
 
-run() { HOME=$1 XDG_DATA_HOME='' PATH="$tools:$PATH" bash "$here/install.sh" "${@:2}" 2>&1; }
+# Run the way the guide says: piped into the shell that comes with the system, on macOS a very old one.
+run() { HOME=$1 XDG_DATA_HOME='' PATH="$tools:$PATH" /bin/bash -s -- "${@:2}" < "$here/install.sh" 2>&1; }
 
 for name in plain "it's a home"; do
   home="$work/$name"

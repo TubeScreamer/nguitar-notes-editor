@@ -15,22 +15,53 @@ A|-------------|-7-7-7--||
 E|-------------|-5-5-5--||
 ```
 
-## Install or update
+## Install on a Mac
 
-You need Google Chrome on Linux or macOS. Run this in a terminal:
+1. Install [Google Chrome](https://www.google.com/chrome) if you don't have it, and open it once.
+2. Open **Terminal**: press Cmd and Space, type `terminal`, press Enter.
+3. Copy this line into the Terminal window and press Enter:
+
+   ```bash
+   curl -fsSL https://github.com/TubeScreamer/nguitar-notes-editor/releases/latest/download/install.sh | bash
+   ```
+
+   It is done when it says `Installed.` It asks for no password.
+4. Press Cmd and Space, type `nguitar notes`, press Enter. The editor opens in its own window.
+
+The app is in the **Applications folder of your home folder**, not in the main one. To find it in Finder, press Cmd, Shift and G and enter `~/Applications`. Drag it to the Dock to keep it at hand.
+
+If the app does not open, open the same page straight in Chrome with this line, and report what you saw:
+
+```bash
+open -a "Google Chrome" ~/Library/Application\ Support/nguitar-notes/nguitar-notes.html
+```
+
+## Install on Linux
+
+You need [Google Chrome](https://www.google.com/chrome). Run this in a terminal:
 
 ```bash
 curl -fsSL https://github.com/TubeScreamer/nguitar-notes-editor/releases/latest/download/install.sh | bash
 ```
 
-Then open **nguitar notes** like any other application. The same command updates it. Your songs stay as they are.
+Then open **nguitar notes** like any other application.
 
-It works without an internet connection. Every change is kept in Chrome on your computer. Use **File, Save Session As** for a lasting copy; clearing Chrome's browsing data removes what was not saved to a file.
+## Update
 
-To remove the editor, delete these:
+Run the same line again. Your songs stay as they are. Reload the editor if it was open.
 
-- Linux: `~/.local/share/nguitar-notes` and `~/.local/share/applications/nguitar-notes.desktop`
-- macOS: `~/Applications/nguitar notes.app` and `~/Library/Application Support/nguitar-notes`
+## Your songs
+
+The editor works without an internet connection. Every change is kept in Chrome on that computer. Use **File, Save Session As** for a lasting copy; clearing Chrome's browsing data removes what was not saved to a file.
+
+To move a song to another computer, save it as a session, copy the `.gnotes` file there, and open it with **File, Load Session**.
+
+## Remove
+
+Save the songs you want to keep as sessions first. Then delete:
+
+- on a Mac: `~/Applications/nguitar notes.app` and `~/Library/Application Support/nguitar-notes`
+- on Linux: `~/.local/share/nguitar-notes` and `~/.local/share/applications/nguitar-notes.desktop`
 
 ## Change it
 
