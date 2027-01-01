@@ -1,0 +1,26 @@
+{
+  "name": "nguitar-notes-editor",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline editor for guitar notes: lyrics, chords and tabs that paste cleanly into Google Docs",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "build": "vite build",
+    "test:logic": "playwright test --project=logic",
+    "test:browser": "npm run build && playwright test --project=browser",
+    "test:install": "npm run build && bash tests/install.sh",
+    "test": "npm run check && npm run build && playwright test && bash tests/install.sh"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "20.19.43",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vite-plugin-singlefile": "2.3.4"
+  }
+}

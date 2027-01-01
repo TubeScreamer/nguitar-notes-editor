@@ -219,9 +219,10 @@ No tool the owner tried covered both halves.
 - KTD1. **The build produces one HTML file.** Chrome refuses to load separate module files from the disk, so scripts and styles are inlined. Vite with `vite-plugin-singlefile` does this and also serves the page during development.
 - KTD2. **No user interface framework.** The editor controls the caret, selection and clipboard directly, and a framework's re-rendering works against that. It also leaves nothing at run time to keep up to date.
 - KTD3. **Music logic is separate from the screen.** `src/core/` holds plain functions on plain data with no access to the page; `src/app/` draws and handles input. A change request then usually touches one module and its test.
-- KTD4. **Playwright Test is the only test tool.** It runs the logic tests without a browser and the browser tests in installed Chrome against the built file opened from the disk, which is what the owner runs. Vitest was the alternative for logic tests; its current version needs a newer Node than the laptop has. Chrome's own save and load dialogs are replaced in tests by stand-ins that hand out real file handles; the download and file-input paths used by other browsers are tested for real.
+- KTD4. **Playwright Test is the only test tool.** It runs the logic tests without a browser and the browser tests in installed Chrome against the built file opened from the disk, which is what the owner runs. Vitest was the alternative for logic tests; its current version needs a newer Node than the laptop has. Chrome's own save and load dialogs are replaced in tests by stand-ins. Chrome gives a page opened from the disk no file handle without a dialog, so the file tests serve the built page under a local address, where the browser's private storage hands out real handles. The download and file-input paths used by other browsers are tested for real.
 - KTD5. **The session format stays version 1, identical to the rough version's.** The owner already has files in it. The reader checks the version first and validates every field, because tab cells are drawn as markup. Governs how R27, R29 and R36 are met.
-- KTD6. **Auto-save uses the browser's local storage, written on every change.** It survived closing the tab and quitting Chrome in the rough version. Tabs follow each other through the browser's storage event.
+- KTD6. **Auto-save uses the browser's local storage, written on every change, in the session format of KTD5.** It is read by the same reader, so an update cannot misread it; text that cannot be read is moved aside and reported before anything new is written. Tabs follow each other through the browser's storage event. All pages opened from the disk share one storage area in Chrome, so a page run from the build folder uses its own key and never touches the installed editor's song.
+- KTD10. **The chosen file is remembered in the browser's database under an id that auto-save also carries.** Saving then goes to the same file after reopening, once Chrome has asked for permission. A tab whose id does not match the remembered file asks for a name, so two tabs can never write one song into the other's file.
 - KTD7. **Copying writes both formatted and plain text from the browser's copy event.** This works for a page opened from the disk without asking for permission.
 - KTD8. **Installing is one shell script.** It downloads the latest released page, or uses the one next to it, puts it in a per-user folder, and adds a launcher that opens it in its own Chrome window: a desktop entry on Linux, a small app bundle in the user's Applications folder on macOS. Running it again replaces the page in place, so auto-saved work stays.
 - KTD9. **GitHub Actions runs type check, build and all tests on Ubuntu and macOS.** A branch rule on `main` requires both. Publishing a version tag attaches the page and the install script to a release.
@@ -237,7 +238,8 @@ flowchart TB
     output[Google Docs output]
   end
   subgraph app [src/app - the page]
-    store[song state, undo, auto-save]
+    store[song state and undo]
+    autosave[auto-save]
     sheet[lines and tab grid]
     header[header, menus, shortcuts]
     files[save and load]
@@ -250,6 +252,8 @@ flowchart TB
   sheet --> chords
   sheet --> tab
   clip --> output
+  store --> autosave
+  autosave --> session
   files --> session
   output --> tab
   session --> tab
@@ -323,6 +327,7 @@ README.md
   - `verse 2`, `pre chorus` and `CHORUS x2` become `Verse 2`, `Pre-Chorus` and `Chorus x2`.
   - `Am F :|| x4` stays a chord line; setting its count to 1 removes the sign and the count.
   - A line set to text by hand stays text when it reads `A`.
+  - A word on a chord line that is not a chord is reported and left as typed.
 - **Verification:** All scenarios pass without a browser.
 
 ### U3. Tab layout and editing
@@ -341,6 +346,8 @@ README.md
   - A long chord name above a short note widens that column instead of touching the next chord.
   - A technique without a fret before it is refused and changes nothing.
   - Cutting, copying and pasting notes, whole bars and single strings; pasting over existing notes makes room first.
+  - Covers AE14. At the default width of 68, a tab with chords, effects and a count has no line longer than 68 characters.
+  - Changing the tuning renames the strings, keeps them aligned, and leaves every fret as it was.
   - For generated tabs at widths 24 to 68 and counts 1, 4 and 12, no row is wider than the chosen width and all strings match in length.
 - **Verification:** All scenarios pass without a browser.
 
@@ -373,6 +380,7 @@ README.md
   - Inserting a chord before others leaves the others above their words.
   - Dragging a tab's edge narrower and wider, the width buttons, and one long line that scrolls with the cursor.
   - Clicking the fretboard adds a note; with stacking on, it adds to the same column.
+  - A tab wider than an upright Google Docs page says so, and stops saying so when it is narrowed.
   - Undo steps back through typing, tab edits and deleted lines.
 - **Verification:** The scenarios pass in Chrome against the built file.
 
@@ -394,7 +402,7 @@ README.md
 
 ### U7. Header, menus and shortcuts
 
-- **Goal:** All controls sit in the three-row header the owner approved.
+- **Goal:** All controls sit in the redesigned three-row header.
 - **Requirements:** R41 to R45, R17, R20, R21
 - **Dependencies:** U6
 - **Files:** `src/app/header.ts`, `src/app/menus.ts`, `src/app/help.ts`, `src/app/icons.ts`, `index.html`, `src/app/styles.css`, `tests/browser/header.spec.ts`
@@ -403,6 +411,8 @@ README.md
   - Using any header button leaves the cursor where it was, and typing goes on there.
   - The part menu works with the mouse and with arrow keys, Enter and Escape.
   - Buttons that do not apply are dimmed and do nothing.
+  - Pointing at a button that shows only a sign gives its name.
+  - The name, the blue pick with the white N, and the tab icon are there.
   - Everything fits without scrolling at 1000 and 1440 pixels wide, and text contrast is at least 4.5 to 1.
 - **Verification:** The scenarios pass, and screenshots match the rough version's layout.
 
@@ -420,7 +430,10 @@ README.md
   - Covers AE12. Loading over unsaved changes asks; cancel keeps the song, save first saves it, replace does not.
   - Covers AE13. Loading an unrelated file names it and keeps the song.
   - A failed write is reported and the song is still marked as not in the file.
-  - Without save dialogs, saving downloads the file and loading uses the file picker.
+  - After closing and reopening the editor, Ctrl or Cmd S writes to the same file without asking for a name.
+  - After a second tab loads another song, saving in the first tab does not write into the file it had before.
+  - An auto-save that cannot be read is kept aside and reported, and a stored version 1 auto-save opens.
+  - Without save dialogs, saving downloads the file and loading uses the file picker. The song is not marked as saved, because the page cannot see whether the download finished.
   - When storage is refused, the header says auto-save is not working.
 - **Verification:** The scenarios pass in Chrome. The real save and load dialogs are checked by hand.
 
@@ -472,6 +485,6 @@ Checked by hand, because no test can: pasting into a real Google Doc, Chrome's o
 - Every gate passes locally on Linux, and on Ubuntu and macOS in CI.
 - Every requirement that a test can check has one (R40).
 - A session file saved by the rough version opens in the built editor.
-- The owner can install it with the step in `README.md` and sees the approved header and logo.
+- The owner can install it with the step in `README.md` and sees the redesigned header and the logo.
 - No code from abandoned attempts is left, and nothing in the repository carries the owner's work address.
 - The items checked by hand are listed in the pull request with their result or as still open.
