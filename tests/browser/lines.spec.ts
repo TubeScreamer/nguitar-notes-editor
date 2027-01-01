@@ -45,7 +45,7 @@ test('the Tab key changes the type of an empty line and moves ahead on a chord l
 test('a chord put between others leaves them above their words', async ({ editor }) => {
   await editor.keys('Title', 'Enter', 'am          f      c', 'Enter');
   await editor.line(1).click({ position: { x: 1, y: 8 } });
-  await editor.keys('Home', ...Array(5).fill('ArrowRight'), 'gsus2');
+  await editor.keys(...Array(5).fill('ArrowRight'), 'gsus2');
   await expect(editor.line(1)).toHaveValue('Am   Gsus2  F      C');
   await editor.keys(...Array(4).fill('Backspace'));
   await expect(editor.line(1)).toHaveValue('Am   G      F      C');

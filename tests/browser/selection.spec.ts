@@ -51,8 +51,8 @@ test('whole lines are selected with Shift and the arrows, copied and pasted else
   await editor.keys('Shift+ArrowDown', 'Shift+ArrowDown');
   await expect(page.locator('#tool-row strong')).toHaveText('2 lines selected');
   await editor.keys('ControlOrMeta+c');
-  await editor.line(4).click();
-  await editor.keys('End', 'ControlOrMeta+v');
+  await editor.clickEnd(4);
+  await editor.keys('ControlOrMeta+v');
   expect((await editor.text()).split('\n').slice(-3)).toEqual(['last line', 'Am          F', 'Words go under the chords']);
   await editor.keys('ControlOrMeta+z');
   expect(await editor.text()).toMatch(/last line$/);
@@ -63,8 +63,8 @@ test('a box takes chords with the words under them and never half a chord', asyn
   await drag(editor, await pointAt(editor, 1, 3), await pointAt(editor, 2, 9));
   const copied = await editor.copied(() => editor.tool('Copy').click());
   expect(copied.text).toBe('Gsus2  Am\nsome word');
-  await editor.line(3).click();
-  await editor.keys('End', 'ControlOrMeta+v');
+  await editor.clickEnd(3);
+  await editor.keys('ControlOrMeta+v');
   expect((await editor.text()).split('\n').slice(-2)).toEqual(['     Gsus2  Am', 'next some word']);
 });
 

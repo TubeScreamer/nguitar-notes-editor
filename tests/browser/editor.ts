@@ -42,6 +42,12 @@ export class Editor {
     return this.lines.nth(index);
   }
 
+  /** Puts the cursor at the end of a line. The End key does that only on some systems. */
+  async clickEnd(index: number): Promise<void> {
+    const { width, height } = (await this.line(index).boundingBox())!;
+    await this.line(index).click({ position: { x: width - 8, y: height / 2 } });
+  }
+
   tool(name: string): Locator {
     return this.page.locator('#tool-row').getByRole('button', { name, exact: true });
   }

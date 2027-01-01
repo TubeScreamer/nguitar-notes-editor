@@ -4,6 +4,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   fullyParallel: true,
+  // on macOS all browsers share one clipboard
+  workers: process.platform === 'darwin' ? 1 : undefined,
   reporter: process.env.CI ? [['github'], ['list']] : 'list',
   projects: [
     { name: 'logic', testDir: 'tests/logic' },
