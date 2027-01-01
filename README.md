@@ -26,9 +26,11 @@ E|-------------|-5-5-5--||
    ```
 
    It is done when it says `Installed.` It asks for no password.
-4. Press Cmd and Space, type `nguitar notes`, press Enter. The editor opens in its own window.
+4. Press Cmd and Space, type `nguitar notes`, press Enter. The editor opens as a tab in your Chrome.
 
-The app is in the **Applications folder of your home folder**, not in the main one. To find it in Finder, press Cmd, Shift and G and enter `~/Applications`. Drag it to the Dock to keep it at hand.
+The app is in the **Applications** folder, so Raycast and other launchers find it too. Drag it to the Dock to keep it at hand. If your account may not write to that folder, the installer uses the Applications folder of your home folder and tells you so.
+
+Raycast does not show it? Open Raycast's **Settings, Applications** and check that the folder the installer named is under **Search Scopes**.
 
 If the app does not open, open the same page straight in Chrome with this line, and report what you saw:
 
@@ -44,7 +46,7 @@ You need [Google Chrome](https://www.google.com/chrome). Run this in a terminal:
 curl -fsSL https://github.com/TubeScreamer/nguitar-notes-editor/releases/latest/download/install.sh | bash
 ```
 
-Then open **nguitar notes** like any other application.
+Then open **nguitar notes** like any other application. It opens as a tab in Chrome.
 
 ## Update
 
@@ -60,7 +62,7 @@ To move a song to another computer, save it as a session, copy the `.gnotes` fil
 
 Save the songs you want to keep as sessions first. Then delete:
 
-- on a Mac: `~/Applications/nguitar notes.app` and `~/Library/Application Support/nguitar-notes`
+- on a Mac: `nguitar notes` in the Applications folder, and `~/Library/Application Support/nguitar-notes`
 - on Linux: `~/.local/share/nguitar-notes` and `~/.local/share/applications/nguitar-notes.desktop`
 
 ## Change it

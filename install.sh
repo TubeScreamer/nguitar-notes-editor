@@ -4,14 +4,15 @@
 #   install.sh            takes the latest release from GitHub
 #   install.sh <folder>   takes the page and the icon from a folder, such as dist
 #
+# On a Mac the app goes to /Applications, or to the folder named in NGUITAR_NOTES_APPS.
+#
 # Songs are kept by Chrome and in your own session files. This script never touches them.
 set -euo pipefail
 
 readonly LATEST='https://github.com/TubeScreamer/nguitar-notes-editor/releases/latest/download'
 readonly PAGE='nguitar-notes.html'
 readonly ICON='nguitar-notes.png'
-# Songs are kept per Chrome profile, so the editor always opens in the same one.
-readonly PROFILE='--profile-directory=Default'
+readonly APP='nguitar notes.app'
 
 fail() {
   echo "$1" >&2
@@ -53,7 +54,8 @@ install_on_linux() {
   mkdir -p "$folder" "$data/applications"
   put "$files/$PAGE" "$folder"
   put "$files/$ICON" "$folder"
-  write_starter "$folder/start" "exec '$(quote "$chrome")' $PROFILE --app='$(quote "$(address_of "$folder/$PAGE")")'"
+  # songs are kept per Chrome profile, so the editor always opens in the same one
+  write_starter "$folder/start" "exec '$(quote "$chrome")' --profile-directory=Default '$(quote "$(address_of "$folder/$PAGE")")'"
   cat > "$data/applications/nguitar-notes.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
@@ -70,26 +72,59 @@ DESKTOP
 install_on_mac() {
   local files=$1 chrome=$2
   local folder="$HOME/Library/Application Support/nguitar-notes"
-  local contents="$HOME/Applications/nguitar notes.app/Contents"
+  local contents="$files/$APP/Contents"
   mkdir -p "$folder" "$contents/MacOS" "$contents/Resources"
-  sips -s format icns "$files/$ICON" --out "$contents/Resources/icon.icns" > /dev/null
   put "$files/$PAGE" "$folder"
-  write_starter "$contents/MacOS/start" "exec open -na '$(quote "$chrome")' --args $PROFILE --app='$(quote "$(address_of "$folder/$PAGE")")'"
+  sips -s format icns "$files/$ICON" --out "$contents/Resources/icon.icns" > /dev/null
+  # as if the page was opened with Chrome in Finder: a tab in the window that is already there
+  write_starter "$contents/MacOS/start" "exec open -a '$(quote "$chrome")' '$(quote "$folder/$PAGE")'"
   cat > "$contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>nguitar notes</string>
+  <key>CFBundleDisplayName</key><string>nguitar notes</string>
   <key>CFBundleIdentifier</key><string>io.github.tubescreamer.nguitar-notes</string>
   <key>CFBundleExecutable</key><string>start</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
   <key>CFBundleShortVersionString</key><string>1.0</string>
+  <key>CFBundleVersion</key><string>1</string>
 </dict>
 </plist>
 PLIST
-  echo 'Installed. Look for "nguitar notes" in the Applications folder of your home folder, or in Spotlight.'
+  put_app "$files/$APP"
+}
+
+# The main Applications folder is where people and launchers such as Raycast look.
+# An account that may not write there gets the app in the Applications folder of its home folder.
+put_app() {
+  local new=$1 main="${NGUITAR_NOTES_APPS:-/Applications}" home="$HOME/Applications" apps
+  for apps in "$main" "$home"; do
+    replace_app "$new" "$apps" || continue
+    if [ "$apps" != "$home" ]; then rm -rf "${home:?}/$APP"; fi
+    announce "$apps/$APP"
+    echo "Installed. Open \"nguitar notes\" from Spotlight, Raycast or $apps."
+    return
+  done
+  fail "Not installed. The app could not be written to $main or $home."
+}
+
+# Leaves an app that has not changed alone, because macOS may ask before an app is replaced.
+replace_app() {
+  local new=$1 apps=$2
+  mkdir -p "$apps" 2> /dev/null || return 1
+  if diff -r "$new" "$apps/$APP" > /dev/null 2>&1; then return; fi
+  { rm -rf "$apps/$APP" && cp -R "$new" "$apps/$APP"; } 2> /dev/null
+}
+
+# Tells macOS about the app at once, so that it can be found without logging in again.
+announce() {
+  local register='/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
+  if [ -x "$register" ]; then "$register" -f "$1" || true; fi
 }
 
 # Copies a file next to the old one before replacing it, so that a full disk leaves the old one whole.
