@@ -1,6 +1,6 @@
 {
   "name": "nguitar-notes-editor",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Offline editor for guitar notes: lyrics, chords and tabs that paste cleanly into Google Docs",
   "type": "module",
