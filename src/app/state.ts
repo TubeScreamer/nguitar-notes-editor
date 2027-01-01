@@ -39,27 +39,40 @@ interface Snapshot {
   active: number;
 }
 const MAX_STEPS = 300;
-let past: Snapshot[] = [];
+const past: Snapshot[] = [];
+const future: Snapshot[] = [];
+
+const snapshot = (): Snapshot => ({ content: writeSession(state.song), song: JSON.stringify(state.song), active: state.active });
 
 /** Call before a change, so that it can be undone. */
 export function remember(): void {
-  const content = writeSession(state.song);
-  if (past.at(-1)?.content === content) return;
-  past.push({ content, song: JSON.stringify(state.song), active: state.active });
+  const now = snapshot();
+  future.length = 0;
+  if (past.at(-1)?.content === now.content) return;
+  past.push(now);
   if (past.length > MAX_STEPS) past.shift();
 }
 
-/** Goes back one change. The caller draws the sheet again. */
-export function stepBack(): boolean {
-  const now = writeSession(state.song);
-  let step = past.pop();
-  while (step?.content === now) step = past.pop();
-  if (!step) return false;
-  state.song = JSON.parse(step.song);
-  state.active = Math.min(step.active, blocks().length - 1);
+/** Takes the next different state from one list and keeps the present one in the other. */
+function step(from: Snapshot[], to: Snapshot[]): boolean {
+  const now = snapshot();
+  let next = from.pop();
+  while (next?.content === now.content) next = from.pop();
+  if (!next) return false;
+  to.push(now);
+  state.song = JSON.parse(next.song);
+  state.active = Math.min(next.active, blocks().length - 1);
   state.selection = null;
   return true;
 }
 
+/** Go one change back or forward again. The caller draws the sheet. */
+export const stepBack = () => step(past, future);
+export const stepForward = () => step(future, past);
 export const canUndo = () => past.length > 0;
-export const forgetPast = () => void (past = []);
+export const canRedo = () => future.length > 0;
+
+export function forgetPast(): void {
+  past.length = 0;
+  future.length = 0;
+}

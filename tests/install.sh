@@ -42,6 +42,7 @@ for name in plain "it's a home"; do
   PATH="$tools:$PATH" "$starter"
   address=$(grep -- --app= "$CALLED")
   check "$name: the starter opens the page" [ "$address" = "--app=file://$(sed 's/ /%20/g' <<< "$page")" ]
+  check "$name: always in the same Chrome profile" grep -qx -- '--profile-directory=Default' "$CALLED"
   if [ "$(uname)" = Darwin ]; then
     check "$name: the app is well formed" plutil -lint -s "$home/Applications/nguitar notes.app/Contents/Info.plist"
     check "$name: the app has its icon" [ -s "$home/Applications/nguitar notes.app/Contents/Resources/icon.icns" ]
@@ -58,6 +59,14 @@ files_before=$(find "$home" -type f | sort)
 run "$home" "$newer" > /dev/null
 check 'an update replaces the page' cmp -s "$newer/nguitar-notes.html" "$page"
 check 'an update leaves no other files behind' [ "$files_before" = "$(find "$home" -type f | sort)" ]
+
+# a full disk
+stub cp '/bin/cp "$@"; case "${@: -1}" in *.new) exit 1 ;; esac'
+out=$(run "$home" "$here/dist" || true)
+check 'a full disk is reported' contains "$out" 'not enough space'
+check 'a full disk leaves the installed page' cmp -s "$newer/nguitar-notes.html" "$page"
+check 'a full disk leaves no half files' [ "$files_before" = "$(find "$home" -type f | sort)" ]
+rm "$tools/cp"
 
 # a download that fails, and one that brings something else
 stub curl 'exit 22'
@@ -78,7 +87,7 @@ check 'without a folder it installs the download' cmp -s dist/nguitar-notes.html
 if [ "$(uname)" != Darwin ]; then
   bare="$work/bare"
   mkdir -p "$bare" "$work/nobody"
-  for tool in bash uname mktemp rm cp mv mkdir grep sed cat chmod; do ln -s "$(command -v "$tool")" "$bare/$tool"; done
+  for tool in bash uname mktemp rm cp mv mkdir basename grep sed cat chmod; do ln -s "$(command -v "$tool")" "$bare/$tool"; done
   out=$(HOME="$work/nobody" PATH="$bare" "$bare/bash" install.sh dist 2>&1 || true)
   check 'without Chrome it says what to do' contains "$out" 'https://www.google.com/chrome'
   check 'without Chrome nothing is installed' [ -z "$(ls -A "$work/nobody")" ]

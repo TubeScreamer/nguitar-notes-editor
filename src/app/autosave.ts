@@ -1,7 +1,7 @@
 import { parse, readSession, writeSession } from '../core/session';
 import { toast } from './dom';
 import { END, focusBlock, render } from './sheet';
-import { blocks, forgetPast, onChange, state } from './state';
+import { blocks, changed, forgetPast, onChange, remember, state } from './state';
 
 /** The session file the song belongs to. The id ties it to the file remembered in the browser. */
 export interface SessionFile {
@@ -10,6 +10,7 @@ export interface SessionFile {
 }
 
 interface Kept {
+  songId: string;
   /** In the session format, so that every later version can read it. */
   session: string;
   /** The session as it was last opened or saved. */
@@ -25,10 +26,12 @@ const KEY = `nguitar-notes${location.pathname.includes('/dist/') ? '-trial' : ''
 const UNREADABLE_KEY = `${KEY}-unreadable`;
 
 export const session = {
+  /** Stays the same while a song is edited, and is new for every song that is opened. */
+  songId: '',
   file: null as SessionFile | null,
   saved: '',
-  /** False when the browser does not let the page keep anything. */
-  isKept: true,
+  /** Why changes are not kept: the browser refuses it, or this page is older than the one that wrote last. */
+  problem: null as 'refused' | 'outdated' | null,
 };
 
 export const hasUnsavedChanges = () => writeSession(state.song) !== session.saved;
@@ -39,6 +42,7 @@ function apply(kept: Kept): boolean {
   state.song = song;
   state.tabWidth = kept.tabWidth ?? null;
   state.fretboard = kept.fretboard !== false;
+  session.songId = kept.songId ?? '';
   session.file = kept.file ?? null;
   session.saved = kept.saved ?? '';
   return true;
@@ -50,7 +54,7 @@ export function restore(): boolean {
   try {
     text = localStorage.getItem(KEY);
   } catch {
-    session.isKept = false;
+    session.problem = 'refused';
   }
   if (!text) return false;
   const kept = parse(text) as Kept | null;
@@ -63,13 +67,14 @@ export function restore(): boolean {
 let isFollowing = false;
 
 function keep(): void {
-  if (isFollowing) return;
-  const kept: Kept = { session: writeSession(state.song), saved: session.saved, file: session.file, tabWidth: state.tabWidth, fretboard: state.fretboard };
+  if (isFollowing || session.problem === 'outdated') return;
+  const { songId, file, saved } = session;
+  const kept: Kept = { songId, session: writeSession(state.song), saved, file, tabWidth: state.tabWidth, fretboard: state.fretboard };
   try {
     localStorage.setItem(KEY, JSON.stringify(kept));
-    session.isKept = true;
+    session.problem = null;
   } catch {
-    session.isKept = false;
+    session.problem = 'refused';
   }
 }
 
@@ -79,17 +84,23 @@ export function startKeeping(): void {
   addEventListener('storage', ({ key, newValue }) => {
     const kept = key === KEY && newValue ? (parse(newValue) as Kept | null) : null;
     if (!kept) return;
-    const isSameSong = kept.session === writeSession(state.song);
     const field = document.activeElement;
     const caret = field instanceof HTMLTextAreaElement && field.selectionStart < field.value.length ? field.selectionStart : END;
     isFollowing = true; // what the other tab wrote is not written back
+    if (kept.songId === session.songId) remember();
+    else forgetPast();
     if (apply(kept)) {
-      if (!isSameSong) forgetPast();
       state.selection = null;
       state.active = Math.min(state.active, blocks().length - 1);
       render();
       focusBlock(state.active, { caret, scroll: false });
+    } else {
+      session.problem = 'outdated'; // writing on would put this song over the newer one
+      changed();
     }
     isFollowing = false;
+  });
+  addEventListener('beforeunload', (event) => {
+    if (session.problem === 'refused' && hasUnsavedChanges()) event.preventDefault();
   });
 }

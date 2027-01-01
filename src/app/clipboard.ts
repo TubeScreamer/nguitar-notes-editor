@@ -84,7 +84,7 @@ function paste(clip: Clip): void {
   }
   if (clip.kind === 'cells') pasteNotes(clip);
   else if (clip.kind === 'lines') pasteLines(clip.blocks);
-  else if (isWordsAt(state.active)) pasteBox(clip);
+  else if (state.active > 0 && isWordsAt(state.active)) pasteBox(clip);
   else pasteLines(clip.rows.map((row) => line(row.text, row.type)));
 }
 

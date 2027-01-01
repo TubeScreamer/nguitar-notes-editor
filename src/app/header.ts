@@ -11,8 +11,8 @@ import { loadSession, openExample, saveSession, startNewSong } from './files';
 import { paintHelp, toggleHelp } from './help';
 import { onMenuChoice, setUpMenus } from './menus';
 import { deleteSelected, selectedIndexes } from './selection';
-import { END, elementOf, focusBlock, render, undo } from './sheet';
-import { activeTab, blocks, canUndo, changed, onChange, remember, state } from './state';
+import { END, elementOf, focusBlock, redo, render, undo } from './sheet';
+import { activeTab, blocks, canRedo, canUndo, changed, onChange, remember, state } from './state';
 import { copyButtons, tabTools, useTabButton } from './tab-view';
 import { setUpTips } from './tips';
 
@@ -32,17 +32,21 @@ function show(element: Element, html: string): void {
   shownIn.set(element, html);
 }
 
+const PROBLEMS = {
+  refused: { status: 'Auto-save is not working. Save to a file', reason: 'This browser does not let the page keep your song' },
+  outdated: { status: 'Reload this page to go on', reason: 'A newer version of the editor is open in another tab' },
+};
+
 function paintFileRow(): void {
   const unsaved = hasUnsavedChanges();
   const name = session.file ? `<b>${esc(session.file.name.replace(/\.gnotes$/, ''))}</b>` : '';
-  const status = session.isKept
-    ? `<span>${session.file && !unsaved ? 'Saved to file' : 'Auto-saved'}</span>`
-    : '<span class="problem">Auto-save is not working. Save to a file</span>';
+  const status = session.problem ? `<span class="problem">${PROBLEMS[session.problem].status}</span>` : `<span>${session.file && !unsaved ? 'Saved to file' : 'Auto-saved'}</span>`;
   const element = $('#file');
   show(element, name + status);
-  element.dataset.tip = session.isKept ? 'Every change is kept in this browser, also if you close the tab' : 'This browser does not let the page keep your song';
+  element.dataset.tip = session.problem ? PROBLEMS[session.problem].reason : 'Every change is kept in this browser, also if you close the tab';
   $('#save-now').hidden = !!session.file && !unsaved;
   $<HTMLButtonElement>('#undo').disabled = !canUndo();
+  $<HTMLButtonElement>('#redo').disabled = !canRedo();
 }
 
 function paintLineRow(): void {
@@ -129,6 +133,7 @@ export function setUpHeader(): void {
     focusBlock(state.active, { caret: END });
   });
   $('#undo').addEventListener('click', undo);
+  $('#redo').addEventListener('click', redo);
   $('#copy-song').addEventListener('click', copySong);
   $('#save-now').addEventListener('click', () => void saveSession());
   $('#help-button').addEventListener('click', toggleHelp);

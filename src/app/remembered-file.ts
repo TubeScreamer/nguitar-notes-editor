@@ -3,9 +3,11 @@
  * saving goes to the same file after the editor was closed. Its id must match the one kept with the
  * song: another tab may have opened another song in the meantime.
  */
-interface Remembered {
+export interface Remembered {
   id: string;
   handle: FileSystemFileHandle;
+  /** When the editor last read or wrote it. A later time means that something else changed the file. */
+  modified: number;
 }
 
 const DATABASE = 'nguitar-notes';
@@ -29,14 +31,14 @@ function inStore<T>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => ID
   });
 }
 
-export async function rememberFile(id: string, handle: FileSystemFileHandle): Promise<void> {
-  inMemory = { id, handle };
+export async function rememberFile(file: Remembered): Promise<void> {
+  inMemory = file;
   // without the database, saving still works until the editor is closed
-  await inStore('readwrite', (store) => store.put(inMemory, LAST)).catch(() => undefined);
+  await inStore('readwrite', (store) => store.put(file, LAST)).catch(() => undefined);
 }
 
-export async function rememberedFile(id: string): Promise<FileSystemFileHandle | null> {
-  if (inMemory?.id === id) return inMemory.handle;
+export async function rememberedFile(id: string): Promise<Remembered | null> {
+  if (inMemory?.id === id) return inMemory;
   const last = await inStore<Remembered | undefined>('readonly', (store) => store.get(LAST)).catch(() => undefined);
-  return last?.id === id ? last.handle : null;
+  return last?.id === id ? last : null;
 }

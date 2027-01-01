@@ -10,6 +10,8 @@ set -euo pipefail
 readonly LATEST='https://github.com/TubeScreamer/nguitar-notes-editor/releases/latest/download'
 readonly PAGE='nguitar-notes.html'
 readonly ICON='nguitar-notes.png'
+# Songs are kept per Chrome profile, so the editor always opens in the same one.
+readonly PROFILE='--profile-directory=Default'
 
 fail() {
   echo "$1" >&2
@@ -49,8 +51,9 @@ install_on_linux() {
   local data="${XDG_DATA_HOME:-$HOME/.local/share}"
   local folder="$data/nguitar-notes"
   mkdir -p "$folder" "$data/applications"
-  mv "$files/$PAGE" "$files/$ICON" "$folder/"
-  write_starter "$folder/start" "exec '$(quote "$chrome")' --app='$(quote "$(address_of "$folder/$PAGE")")'"
+  put "$files/$PAGE" "$folder"
+  put "$files/$ICON" "$folder"
+  write_starter "$folder/start" "exec '$(quote "$chrome")' $PROFILE --app='$(quote "$(address_of "$folder/$PAGE")")'"
   cat > "$data/applications/nguitar-notes.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
@@ -70,8 +73,8 @@ install_on_mac() {
   local contents="$HOME/Applications/nguitar notes.app/Contents"
   mkdir -p "$folder" "$contents/MacOS" "$contents/Resources"
   sips -s format icns "$files/$ICON" --out "$contents/Resources/icon.icns" > /dev/null
-  mv "$files/$PAGE" "$folder/"
-  write_starter "$contents/MacOS/start" "exec open -na '$(quote "$chrome")' --args --app='$(quote "$(address_of "$folder/$PAGE")")'"
+  put "$files/$PAGE" "$folder"
+  write_starter "$contents/MacOS/start" "exec open -na '$(quote "$chrome")' --args $PROFILE --app='$(quote "$(address_of "$folder/$PAGE")")'"
   cat > "$contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -87,6 +90,14 @@ install_on_mac() {
 </plist>
 PLIST
   echo 'Installed. Look for "nguitar notes" in the Applications folder of your home folder, or in Spotlight.'
+}
+
+# Copies a file next to the old one before replacing it, so that a full disk leaves the old one whole.
+put() {
+  local name
+  name=$(basename "$1")
+  cp "$1" "$2/$name.new" || { rm -f "$2/$name.new"; fail 'Not installed. There is not enough space.'; }
+  mv "$2/$name.new" "$2/$name"
 }
 
 # A text to stand between single quotes in a shell script.

@@ -5,7 +5,7 @@ import { LAST_ROW, FIRST_ROW, cutCells, enterKey, insertColumn, keepOpenEnd, mov
 import { stringNames } from '../core/tunings';
 import { line, type Place, type Tab } from '../core/song';
 import { isEmpty, leaveTab, nextKind } from './commands';
-import { $, charWidth, hasCommand, icon, sheet, toast } from './dom';
+import { $, charWidth, hasCommand, icon, latinKey, sheet, toast } from './dom';
 import { fretboardHtml } from './fretboard';
 import { selectLines, startTabDrag } from './selection';
 import { END, activate, elementOf, fittingWidth, focusBlock, render } from './sheet';
@@ -266,7 +266,8 @@ function onKey(event: KeyboardEvent, index: number): void {
 function useKey(event: KeyboardEvent, index: number): boolean {
   const tab = tabAt(index);
   const { cursor } = tab;
-  const { key, shiftKey } = event;
+  const { shiftKey } = event;
+  const key = cursor.row === FIRST_ROW ? event.key : latinKey(event); // free text may use any alphabet
   const here = tab.columns[cursor.column];
   const empty = isEmpty(tab);
 

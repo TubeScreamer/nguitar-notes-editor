@@ -120,3 +120,30 @@ test('undo steps back through typing, tabs, deleted lines and the tuning', async
   await expect(editor.line(0)).toHaveValue('');
   await expect(editor.headerButton('Undo')).toBeDisabled();
 });
+
+test('too many steps back can be taken again, until something new is typed', async ({ editor }) => {
+  await editor.keys('Title', 'Enter', 'am f', 'Enter', 'tab', 'Enter', '57');
+  const whole = await editor.text();
+  for (let i = 0; i < 40; i++) await editor.keys('ControlOrMeta+z');
+  await expect(editor.line(0)).toHaveValue('');
+  for (let i = 0; i < 40; i++) await editor.keys('ControlOrMeta+Shift+z');
+  expect(await editor.text()).toBe(whole);
+  await expect(editor.headerButton('Redo')).toBeDisabled();
+  await editor.headerButton('Undo').click();
+  await expect(editor.headerButton('Redo')).toBeEnabled();
+  await editor.keys('9');
+  await expect(editor.headerButton('Redo')).toBeDisabled();
+});
+
+test('shortcuts and tab letters work while another alphabet is switched on', async ({ editor, page }) => {
+  const press = (key: string, code: string, ctrlKey = false) =>
+    page.evaluate((init) => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true })), { key, code, ctrlKey });
+  await editor.keys('Title', 'Enter', 'tab', 'Enter', '5');
+  await press('р', 'KeyH');
+  await editor.keys('7');
+  expect(await editor.string(1)).toContain('5h7');
+  await press('я', 'KeyZ', true);
+  expect(await editor.string(1)).not.toContain('5h7');
+  await press('ф', 'KeyA', true);
+  await expect(page.locator('.in-selection')).toHaveCount(2);
+});

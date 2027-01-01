@@ -71,4 +71,18 @@ test('the header says so when the browser keeps nothing', async ({ page }) => {
   await page.keyboard.type('x');
   await expect(page.locator('#file')).toContainText('Auto-save is not working');
   await expect(page.getByRole('button', { name: 'Save to file' })).toBeVisible();
+  const [question] = await Promise.all([page.waitForEvent('dialog'), page.close({ runBeforeUnload: true })]);
+  expect(question.type()).toBe('beforeunload');
+  await question.accept();
+});
+
+test('a tab with an older page stops instead of writing over a newer song', async ({ editor, context }) => {
+  await editor.keys('Old');
+  const other = await context.newPage();
+  await other.goto(PAGE);
+  const newer = JSON.stringify({ songId: 'x', session: '{"app":"guitar-notes","version":99}', saved: '', file: null, tabWidth: null, fretboard: true });
+  await other.evaluate(([key, value]) => localStorage.setItem(key, value), [KEY, newer]);
+  await expect(editor.page.locator('#file')).toHaveText('Reload this page to go on');
+  await editor.keys(' words');
+  expect(await other.evaluate((key) => localStorage.getItem(key), KEY)).toBe(newer);
 });

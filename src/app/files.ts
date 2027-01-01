@@ -1,8 +1,8 @@
 import { readSession, writeSession } from '../core/session';
-import { exampleSong, newSong, type Song } from '../core/song';
+import { exampleSong, newSong, tidyLine, type Song } from '../core/song';
 import { hasUnsavedChanges, session, type SessionFile } from './autosave';
 import { $, toast } from './dom';
-import { rememberedFile, rememberFile } from './remembered-file';
+import { rememberedFile, rememberFile, type Remembered } from './remembered-file';
 import { END, fittingWidth, focusBlock, render } from './sheet';
 import { blocks, changed, forgetPast, state } from './state';
 import { tidyAll } from './tidy';
@@ -21,22 +21,29 @@ function suggestedName(): string {
 
 /** Shows a song as just opened: nothing to undo and nothing unsaved. */
 function open(song: Song, file: SessionFile | null): void {
-  state.song = song;
-  state.selection = null;
-  state.active = 0;
+  song.blocks.forEach((_, index) => tidyLine(song, index));
+  // all of it before anything is drawn and kept, so that a song is never kept with another song's file
+  Object.assign(session, { songId: crypto.randomUUID(), file, saved: writeSession(song) });
+  Object.assign(state, { song, selection: null, active: 0 });
   forgetPast();
   render();
-  tidyAll();
-  session.file = file;
-  session.saved = writeSession(state.song);
-  changed();
   scrollTo(0, 0);
   focusBlock(0, { caret: END });
 }
 
 /** Asks about changes that would be lost. Returns whether the song may be replaced. */
 async function mayReplace(): Promise<boolean> {
-  if (!hasUnsavedChanges()) return true;
+  while (hasUnsavedChanges()) {
+    const answer = await ask();
+    if (answer === 'replace') return true;
+    const saved = answer === 'save' ? await saveSession() : null;
+    if (saved === null) return false;
+    if (saved === writeSession(state.song)) return true; // else the song was changed in another tab meanwhile
+  }
+  return true;
+}
+
+async function ask(): Promise<string> {
   const dialog = $<HTMLDialogElement>('#ask');
   const field = document.activeElement;
   const caret = field instanceof HTMLTextAreaElement ? field.selectionStart : 0;
@@ -45,7 +52,7 @@ async function mayReplace(): Promise<boolean> {
   await new Promise((resolve) => dialog.addEventListener('close', resolve, { once: true }));
   // Chrome gives the focus back to the line, but typing does nothing until the cursor is placed again
   if (field instanceof HTMLTextAreaElement) field.setSelectionRange(caret, caret);
-  return dialog.returnValue === 'replace' || (dialog.returnValue === 'save' && (await saveSession()));
+  return dialog.returnValue;
 }
 
 export async function startNewSong(): Promise<void> {
@@ -56,50 +63,57 @@ export async function openExample(): Promise<void> {
   if (await mayReplace()) open(exampleSong(fittingWidth()), null);
 }
 
-/** Saves to the song's file. Asks for a name the first time, or always when `asNew`. */
-export async function saveSession(asNew = false): Promise<boolean> {
+/**
+ * Saves to the song's file. Asks for a name the first time, or always when `asNew`.
+ * Returns the text that was saved, or null when nothing was.
+ */
+export async function saveSession(asNew = false): Promise<string | null> {
   tidyAll();
   const text = writeSession(state.song);
-  let id = session.file?.id ?? '';
-  let handle = asNew || !session.file ? null : await rememberedFile(session.file.id);
-  if (handle && (await handle.requestPermission({ mode: 'readwrite' })) !== 'granted') {
-    toast(`Not saved. Chrome was not allowed to change ${handle.name}.`);
-    return false;
-  }
-  if (!handle) {
-    if (!window.showSaveFilePicker) return download(text);
-    try {
-      handle = await window.showSaveFilePicker({ suggestedName: suggestedName(), types: FILE_TYPES });
-    } catch (error) {
-      if (!isCancelled(error)) toast(`Not saved. ${reason(error)}`);
-      return false;
-    }
-    id = crypto.randomUUID();
-  }
+  const { songId, file } = session;
   try {
-    const file = await handle.createWritable();
-    await file.write(text);
-    await file.close();
+    const known = asNew || !file ? null : await rememberedFile(file.id);
+    if (!known && !window.showSaveFilePicker) return download(text);
+    if (known) await checkFile(known);
+    const handle = known?.handle ?? (await window.showSaveFilePicker!({ suggestedName: suggestedName(), types: FILE_TYPES }));
+    await write(handle, text);
+    const saved = { id: known?.id ?? crypto.randomUUID(), handle, modified: (await handle.getFile()).lastModified };
+    toast(`Session saved in ${handle.name}`);
+    // a dialog can stay open for long, and another song may be on the sheet by now
+    if (session.songId === songId) {
+      session.file = { id: saved.id, name: handle.name };
+      session.saved = text;
+      changed();
+      await rememberFile(saved);
+    }
+    return text;
   } catch (error) {
-    toast(`Not saved. ${reason(error)}`);
-    return false;
+    if (!isCancelled(error)) toast(`Not saved. ${reason(error)}`);
+    return null;
   }
-  await rememberFile(id, handle);
-  session.file = { id, name: handle.name };
-  session.saved = text;
-  changed();
-  toast(`Session saved in ${handle.name}`);
-  return true;
+}
+
+/** Makes sure the file may be written and still holds what the editor last saw in it. */
+async function checkFile({ handle, modified }: Remembered): Promise<void> {
+  if ((await handle.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error(`Chrome was not allowed to change ${handle.name}.`);
+  const now = await handle.getFile().catch(() => null); // a deleted file is simply written again
+  if (now && now.lastModified !== modified) throw new Error(`${handle.name} was changed by something else. Load it to see those changes, or use Save Session As.`);
+}
+
+async function write(handle: FileSystemFileHandle, text: string): Promise<void> {
+  const file = await handle.createWritable();
+  await file.write(text);
+  await file.close();
 }
 
 /** For browsers without a save dialog. The page cannot see whether it worked, so nothing is marked as saved. */
-function download(text: string): boolean {
+function download(text: string): string {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(new Blob([text], { type: 'application/x-guitar-notes' }));
   link.download = suggestedName();
   link.click();
   toast(`${link.download} goes to your downloads folder`);
-  return true;
+  return text;
 }
 
 export async function loadSession(): Promise<void> {
@@ -117,7 +131,7 @@ async function openFile(file: File, handle: FileSystemFileHandle | null): Promis
   if (!song) return toast(`${file.name} is not a guitar notes session. Nothing was changed.`);
   if (!(await mayReplace())) return;
   const id = crypto.randomUUID();
-  if (handle) await rememberFile(id, handle);
+  if (handle) await rememberFile({ id, handle, modified: file.lastModified });
   open(song, { id, name: file.name });
   toast(`Loaded ${file.name}`);
 }

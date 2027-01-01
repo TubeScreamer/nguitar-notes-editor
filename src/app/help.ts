@@ -37,7 +37,7 @@ const ALWAYS: Section[] = [
     title: 'Select and copy',
     keys: [
       ['Drag', 'Across lines or inside a tab, in any direction'], ['Shift ↑ ↓', 'Select whole lines, or strings in a tab'], ['Shift ← →', 'Select notes in a tab'], ['Double-click', 'Select one bar of a tab'],
-      ['Ctrl/Cmd A', 'Select the whole song'], ['Ctrl/Cmd C, X, V', 'Copy, cut, paste'], ['Ctrl/Cmd Z', 'Undo'],
+      ['Ctrl/Cmd A', 'Select the whole song'], ['Ctrl/Cmd C, X, V', 'Copy, cut, paste'], ['Ctrl/Cmd Z', 'Undo'], ['Ctrl/Cmd Shift Z', 'Redo'],
     ],
   },
   { title: 'Sessions', keys: [['Ctrl/Cmd S', 'Save to the same file, or ask for a name the first time'], ['Ctrl/Cmd O', 'Load a session']] },

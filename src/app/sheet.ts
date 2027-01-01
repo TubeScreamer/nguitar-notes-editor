@@ -3,7 +3,7 @@ import { DOC_WIDTH } from '../core/tab';
 import { charWidth, sheet } from './dom';
 import { mountLine, paintLine } from './line-view';
 import { paintSelection } from './selection';
-import { blocks, changed, state, stepBack } from './state';
+import { blocks, changed, state, stepBack, stepForward } from './state';
 import { mountTab, paintTab, revealCursor } from './tab-view';
 
 export const elementOf = (index: number) => sheet.querySelector<HTMLElement>(`:scope > [data-index="${index}"]`);
@@ -104,11 +104,13 @@ const SHEET_MARGINS = 142;
 export const fittingWidth = () => Math.max(40, Math.min(DOC_WIDTH, Math.floor((sheet.clientWidth - SHEET_MARGINS) / charWidth)));
 export const widthForNewTab = () => state.tabWidth ?? fittingWidth();
 
-export function undo(): void {
-  if (!stepBack()) return;
+function showStep(isDifferent: boolean): void {
+  if (!isDifferent) return;
   render();
   focusBlock(state.active, { caret: END });
 }
+export const undo = () => showStep(stepBack());
+export const redo = () => showStep(stepForward());
 
 /** Goes on writing at the end of the song. */
 export function insertAfterLast(): void {

@@ -68,6 +68,15 @@ test('a box takes chords with the words under them and never half a chord', asyn
   expect((await editor.text()).split('\n').slice(-2)).toEqual(['     Gsus2  Am', 'next some word']);
 });
 
+test('a box pasted into the title goes below it', async ({ editor }) => {
+  await editor.keys('Song', 'Enter', 'am  f', 'Enter', 'some words');
+  await drag(editor, await pointAt(editor, 1, 0), await pointAt(editor, 2, 4));
+  await editor.keys('ControlOrMeta+c');
+  await editor.clickEnd(0);
+  await editor.keys('ControlOrMeta+v');
+  expect((await editor.text()).split('\n').slice(0, 3)).toEqual(['Song', 'Am', 'some']);
+});
+
 test('dragging inside a tab selects notes, and the dashes belong to the note before them', async ({ editor }) => {
   await verse(editor);
   // the tab is closed now and opens with this very click; nothing may move under the mouse meanwhile
