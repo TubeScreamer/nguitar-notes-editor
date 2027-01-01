@@ -154,6 +154,7 @@ test('a save that ends after another song was opened does not tie its file to th
   const other = await openServed(context);
   await other.choose('File', 'New song');
   await other.page.getByRole('button', { name: 'Replace without saving' }).click();
+  await expect(other.line(0)).toHaveValue('');
   await other.keys('Second');
   await expect(editor.line(0)).toHaveValue('Second');
   await editor.page.evaluate(() => (window as unknown as { confirmName(): void }).confirmName());
