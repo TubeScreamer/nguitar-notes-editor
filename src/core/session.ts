@@ -1,5 +1,5 @@
 import { isChordLine } from './chords';
-import { MAX_REPEAT, line, newCursor, type Block, type Line, type LineType, type Song } from './song';
+import { MAX_REPEAT, kindOf, line, newCursor, type Block, type Line, type LineType, type Song } from './song';
 import { DOC_WIDTH, NO_LIMIT, emptyColumn, isSign, written, type Cell } from './tab';
 import { TUNINGS, type Tuning } from './tunings';
 
@@ -44,8 +44,8 @@ export function packBlock(block: Block) {
   if (block.type === 'tab') return { t: 'tab', cols: written(block).map(packCell), rep: block.repeat, w: block.width };
   const text = block.text.trimEnd();
   const repeat = text && block.repeat;
-  // also as words behind the chords, because that is all version 1.0 of the editor can read
-  return { t: block.type, s: text + (repeat ? `  x${repeat}` : ''), ...(repeat && { rep: repeat }), ...(block.fixed && { lock: true }) };
+  // also behind the chords and with an x, because that is how versions 1.0 and 1.1 of the editor read it
+  return { t: block.follows ? 'text' : block.type, s: text + (repeat ? `  x${repeat}` : ''), ...(repeat && { rep: repeat }), ...(block.fixed && { lock: true }) };
 }
 
 export function unpackBlock(value: unknown): Block | null {
@@ -83,7 +83,13 @@ export function readSession(text: string): Song | null {
   if (!isData(data) || data.app !== APP || data.version !== VERSION) return null;
   if (!isText(data.tune) || !Object.hasOwn(TUNINGS, data.tune)) return null;
   const blocks = readAll(data.doc, unpackBlock);
-  return blocks?.length ? { tuning: data.tune as Tuning, blocks } : null;
+  if (!blocks?.length) return null;
+  const song = { tuning: data.tune as Tuning, blocks };
+  blocks.forEach((block, index) => {
+    // before version 1.2 a part was repeated with x2
+    if (block.type !== 'tab' && kindOf(song, index) === 'section') block.text = block.text.replace(/\s+[x×]\s*(\d+)\s*$/, ' *$1');
+  });
+  return song;
 }
 
 export function parse(text: string): unknown {

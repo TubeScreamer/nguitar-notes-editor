@@ -1,4 +1,4 @@
-import { correctChordLine, isChordLine } from './chords';
+import { correctChordLine, isChordLine, notChords } from './chords';
 import { correctPart, isPart } from './parts';
 import { DOC_WIDTH, emptyColumn, type Cell, type Column } from './tab';
 import type { Tuning } from './tunings';
@@ -14,6 +14,8 @@ export interface Line {
   fixed?: boolean;
   /** How often a chord line is played, when more than once. Only lines of the type chords have it. */
   repeat?: number;
+  /** Begun with Enter after a chord line, and not yet known to hold chords too. */
+  follows?: true;
 }
 
 /** Rows of a tab: -3 text, -2 chord, -1 effect, then 0 to 5 for the strings from thin to thick. */
@@ -49,9 +51,8 @@ export interface Song {
 }
 
 export const MAX_REPEAT = 99;
-/** In a part heading. Among chords x3 may be the beginning of x32010. */
-const COUNT = /\s[x×](\d+)\s*$/;
-const TIMES = /^(.*\S)\s+([2-9]|[1-9]\d) times\s*$/;
+/** In a part heading x2 counts too. Among chords x belongs to shapes: x3 may be the beginning of x32010. */
+const COUNT = { section: /\s+[x×*](\d+)\s*$/, chords: /\s+\*(\d+)\s*$/ };
 
 export const line = (text = '', type: LineType = 'text'): Line => ({ type, text });
 export const newSong = (tuning: Tuning = 'std'): Song => ({ tuning, blocks: [line()] });
@@ -68,22 +69,43 @@ export function kindOf(song: Song, index: number): Kind {
 }
 
 /** What stands behind the chords of a repeated line. */
-export const timesLabel = ({ text, repeat }: Line) => (repeat && text.trim() ? `${repeat} times` : '');
+export const timesLabel = ({ text, repeat }: Line) => (repeat && text.trim() ? `*${repeat}` : '');
 /** A chord line as it is read: the chords, and how often they are played. */
 export const withTimes = (block: Line) => block.text.trimEnd() + (timesLabel(block) && `  ${timesLabel(block)}`);
 
-/** "Am F  4 times", as it comes back from a Google Doc, is a chord line with a count. */
+/** "Am F  *4", typed or back from a Google Doc, is a chord line with a count. Version 1.1 wrote "4 times". */
 function takeTimes(block: Line): void {
-  const [, chords, count] = block.text.match(TIMES) ?? [];
-  if (count && isChordLine(correctChordLine(chords))) Object.assign(block, { type: 'chords', text: chords, repeat: Number(count) });
+  const text = block.text.replace(/(\d+) times\s*$/, '*$1');
+  const count = Number(text.match(COUNT.chords)?.[1]);
+  const chords = text.replace(COUNT.chords, '');
+  if (count > 1 && count <= MAX_REPEAT && isChordLine(correctChordLine(chords))) Object.assign(block, { type: 'chords', text: chords, repeat: count });
+}
+
+const MAY_BEGIN_CHORD = /^[a-gnx\d|(%*-]/i;
+
+/**
+ * Decides by its first word whether a line after a chord line holds chords or words. "A" can begin either.
+ * While that word is still being typed, it is only known to be no chord when no chord begins like it.
+ */
+export function decideFollowing(block: Line, text: string, isTyping = false): void {
+  if (!block.follows) return;
+  const all = text.trim().split(/\s+/);
+  const at = all.findIndex((word) => word && !/^a$/i.test(word));
+  const first = all[at];
+  const isFinished = !isTyping || at < all.length - 1 || /\s$/.test(text);
+  if (!first || (!isFinished && MAY_BEGIN_CHORD.test(first))) return;
+  delete block.follows;
+  if (notChords(first).length) block.type = 'text';
 }
 
 /** Corrects a line once the owner has left it. */
 export function tidyLine(song: Song, index: number): void {
   const block = song.blocks[index];
   if (!block || block.type === 'tab') return;
+  decideFollowing(block, block.text);
+  if (block.text.trim()) delete block.follows;
+  else delete block.repeat;
   if (index > 0 && block.type !== 'section' && !block.fixed) takeTimes(block);
-  if (!block.text.trim()) delete block.repeat;
   const kind = kindOf(song, index);
   if (kind === 'chords') block.text = correctChordLine(block.text.trimEnd());
   else if (kind === 'section') block.text = correctPart(block.text);
@@ -95,8 +117,9 @@ export function tidyLine(song: Song, index: number): void {
 
 export function repeatOf(song: Song, index: number): number {
   const block = song.blocks[index];
-  if (block.type === 'tab' || kindOf(song, index) !== 'section') return block.repeat ?? 1;
-  return Number(block.text.match(COUNT)?.[1] ?? 1);
+  if (block.type === 'tab') return block.repeat;
+  const typed = block.text.match(COUNT[kindOf(song, index) === 'section' ? 'section' : 'chords'])?.[1];
+  return Number(typed ?? block.repeat ?? 1);
 }
 
 export function setRepeat(song: Song, index: number, wanted: number): void {
@@ -104,10 +127,11 @@ export function setRepeat(song: Song, index: number, wanted: number): void {
   const count = Math.max(1, Math.min(MAX_REPEAT, wanted));
   if (block.type === 'tab') block.repeat = count;
   else if (kindOf(song, index) === 'chords') {
-    block.type = 'chords'; // it stays one, whatever is typed next
+    Object.assign(block, { type: 'chords', text: block.text.replace(COUNT.chords, '') }); // it stays one, whatever is typed next
+    delete block.follows;
     if (count > 1) block.repeat = count;
     else delete block.repeat;
-  } else block.text = block.text.replace(COUNT, '').trimEnd() + (count > 1 ? ` x${count}` : '');
+  } else block.text = block.text.replace(COUNT.section, '').trimEnd() + (count > 1 ? ` *${count}` : '');
 }
 
 /** A short song that shows every kind of line. */

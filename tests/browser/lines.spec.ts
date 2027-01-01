@@ -32,7 +32,8 @@ test('the Tab key changes the type of an empty line and moves ahead on a chord l
   await expect(editor.line(1)).toHaveClass(/chords/);
   await editor.keys('Enter');
   await expect(editor.line(1)).toHaveValue('Am  F   Gsus2');
-  await editor.keys('Tab', 'Tab');
+  await expect(editor.line(2)).toHaveClass(/chords/);
+  await editor.keys('Tab');
   await expect(editor.line(2)).toHaveClass(/tab/);
   await editor.keys('Tab');
   await expect(editor.line(2)).toHaveClass(/section/);
@@ -203,8 +204,8 @@ test('a chord line gets its count from the button, in plain letters behind the c
   await expect(editor.headerButton('Repeat more')).toBeDisabled();
   await editor.keys('am', 'Tab', 'f ');
   for (let i = 0; i < 3; i++) await editor.headerButton('Repeat more').click();
-  await expect(times).toHaveText(/ 4 times$/);
-  await expect(page.locator('#repeat-count')).toHaveText('x4');
+  await expect(times).toHaveText(/ \*4$/);
+  await expect(page.locator('#repeat-count')).toHaveText('*4');
   const look = (element: Element) => [getComputedStyle(element).fontWeight, getComputedStyle(element).color];
   expect(await times.evaluate(look)).toEqual(['400', await editor.line(0).evaluate((title) => getComputedStyle(title).color)]);
   await editor.keys('x244xx c'); // typing goes on among the chords, in front of the count
@@ -219,31 +220,31 @@ test('a chord line gets its count from the button, in plain letters behind the c
   expect(ends.count).toBeGreaterThanOrEqual(ends.chords);
   expect(Math.abs(ends.top - ends.field)).toBeLessThan(1);
   await editor.keys('Enter', 'words');
-  expect(await editor.text()).toBe('Title\nAm  F x244xx C  4 times\nwords');
+  expect(await editor.text()).toBe('Title\nAm  F x244xx C  *4\nwords');
   await page.reload();
-  expect(await editor.text()).toBe('Title\nAm  F x244xx C  4 times\nwords');
+  expect(await editor.text()).toBe('Title\nAm  F x244xx C  *4\nwords');
   await editor.line(1).click();
   for (let i = 0; i < 3; i++) await editor.headerButton('Repeat less').click();
   await expect(times).toHaveCount(0);
   await editor.headerButton('Undo').click();
-  await expect(times).toHaveText(/ 2 times$/);
+  await expect(times).toHaveText(/ \*2$/);
 });
 
 test('the count keeps to the end of its line when lines are split, joined, copied or made into text', async ({ editor }) => {
   await editor.keys('Title', 'Enter', 'Tab', 'am f c');
   await editor.headerButton('Repeat more').click();
   await editor.keys('ArrowLeft', 'Enter');
-  expect(await editor.text()).toBe('Title\nAm F\nC  2 times');
+  expect(await editor.text()).toBe('Title\nAm F\nC  *2');
   await editor.keys(' ', 'ArrowLeft', 'Backspace'); // right after Enter the cursor is at the start
-  expect(await editor.text()).toBe('Title\nAm F C  2 times');
+  expect(await editor.text()).toBe('Title\nAm F C  *2');
   await editor.keys('ControlOrMeta+a', 'ControlOrMeta+c', 'ControlOrMeta+v');
-  expect(await editor.text()).toBe('Title\nAm F C  2 times\nTitle\nAm F C  2 times');
+  expect(await editor.text()).toBe('Title\nAm F C  *2\nTitle\nAm F C  *2');
   await editor.line(1).click();
   await editor.headerButton('Text').click();
-  await expect(editor.line(1)).toHaveValue('Am F C  2 times');
+  await expect(editor.line(1)).toHaveValue('Am F C  *2');
   await editor.headerButton('Chords').click();
   await expect(editor.line(1)).toHaveValue('Am F C');
-  expect(await editor.text()).toContain('Title\nAm F C  2 times\n');
+  expect(await editor.text()).toContain('Title\nAm F C  *2\n');
 });
 
 test('a count that does not fit goes to the next row, and nothing lies over it', async ({ editor, page }) => {
@@ -255,4 +256,60 @@ test('a count that does not fit goes to the next row, and nothing lies over it',
   expect(times!.height).toBe(line!.height);
   expect(next!.y).toBeGreaterThanOrEqual(times!.y + times!.height - 1);
   expect(times!.height).toBeGreaterThan(40);
+});
+
+test('after a chord line comes another one, without suggestions, until words are typed', async ({ editor, page }) => {
+  await editor.keys('Title', 'Enter', 'Tab');
+  await expect(editor.line(1)).toHaveAttribute('placeholder', '');
+  await editor.keys('am f', 'Enter');
+  await expect(editor.line(2)).toHaveClass(/chords/);
+  await expect(editor.line(2)).toHaveAttribute('placeholder', '');
+  await editor.keys('c  gsus2', 'Enter', 'a d', 'Enter', 'Enter', 'x244xx e *2', 'Enter');
+  await expect(editor.line(6)).toHaveClass(/chords/);
+  await editor.keys('a big dream goes', 'Enter');
+  await expect(editor.line(6)).toHaveClass(/text/);
+  await expect(editor.line(7)).toHaveClass(/text/);
+  await editor.keys('em b', 'Enter', 'chorus *2', 'Enter', 'am', 'Enter', 'tab', 'Enter', '5');
+  const song = `Title
+Am F
+C  Gsus2
+A D
+
+x244xx E  *2
+a big dream goes
+Em B
+
+[Chorus *2]
+Am
+e|---|
+B|---|
+G|-5-|
+D|---|
+A|---|
+E|---|`;
+  expect(await editor.text()).toBe(song);
+  await page.reload();
+  expect(await editor.text()).toBe(song);
+});
+
+test('a chord line begun by mistake goes away with one Backspace', async ({ editor }) => {
+  await editor.keys('Title', 'Enter', 'Tab', 'am f', 'Enter', 'Backspace', ' c');
+  await expect(editor.lines).toHaveCount(2);
+  await expect(editor.line(1)).toHaveValue('Am F C');
+  await editor.keys('Enter');
+  await editor.headerButton('Text').click();
+  await editor.keys('a b');
+  await expect(editor.line(2)).toHaveValue('a b');
+});
+
+test('words that begin like a chord are left as they were typed, and Undo goes back to chords', async ({ editor }) => {
+  await editor.keys('Title', 'Enter', 'Tab', 'am', 'Enter', 'good');
+  await expect(editor.line(2)).toHaveClass(/chords/);
+  await editor.keys(' day');
+  await expect(editor.line(2)).toHaveClass(/text/);
+  await expect(editor.line(2)).toHaveValue('good day');
+  await editor.headerButton('Undo').click();
+  await editor.headerButton('Undo').click();
+  await expect(editor.line(2)).toHaveValue('');
+  await expect(editor.line(2)).toHaveClass(/chords/);
 });

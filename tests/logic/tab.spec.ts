@@ -41,7 +41,7 @@ test('rows without anything in them are left out above the strings', () => {
 });
 
 test('the count stands behind the tab', () => {
-  expect(shown(tab('G5 G7', { repeat: 4 }))).toEqual(['e|-----| x4', 'B|-----|', 'G|-5-7-|', 'D|-----|', 'A|-----|', 'E|-----|']);
+  expect(shown(tab('G5 G7', { repeat: 4 }))).toEqual(['e|-----| *4', 'B|-----|', 'G|-5-7-|', 'D|-----|', 'A|-----|', 'E|-----|']);
 });
 
 test('an effect over several notes stretches from the first to the last', () => {
@@ -94,7 +94,7 @@ test('whatever is in a tab, its strings line up and stay inside the chosen width
           const rows = tabText({ ...newTab(width), columns: cells, repeat }, 'std');
           const label = `width ${width}, count ${repeat}, ${length} notes ${end}`;
           expect(Math.max(...rows.map((row) => row.text.length)), label).toBeLessThanOrEqual(width);
-          const strings = rows.filter((row) => row.lane === 'string').map((row) => row.text.replace(/ x\d+$/, '').length);
+          const strings = rows.filter((row) => row.lane === 'string').map((row) => row.text.replace(/ \*\d+$/, '').length);
           for (let i = 0; i < strings.length; i += 6) expect(new Set(strings.slice(i, i + 6)).size, label).toBe(1);
         }
 });

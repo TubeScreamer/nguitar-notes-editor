@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { readClip, writeClip, type Clip } from '../../src/core/clip';
 import { asText, songItems } from '../../src/core/output';
 import { readSession, writeSession } from '../../src/core/session';
-import { line, newTab, type Song, type Tab } from '../../src/core/song';
+import { line, newTab, type Line, type Song, type Tab } from '../../src/core/song';
 import { NO_LIMIT, emptyColumn } from '../../src/core/tab';
 import { enterKey } from '../../src/core/tab-edit';
 
@@ -52,9 +52,17 @@ test('the repeat sign of earlier versions becomes a count or a bar line', () => 
   expect(tab(1, ':')).toMatchObject({ repeat: 2, columns: [emptyColumn()] });
 });
 
-test('version 1.0 can read a repeated chord line, as words behind the chords', () => {
+test('a part repeated in an earlier version shows the new sign, and a title keeps its words', () => {
+  const doc = ['Solo x2', 'Chorus x2', 'I said x2'].map((s) => ({ t: 'text', s }));
+  const song = readSession(JSON.stringify({ app: 'guitar-notes', version: 1, tune: 'std', doc }))!;
+  expect(song.blocks.map((block) => (block as Line).text)).toEqual(['Solo x2', 'Chorus *2', 'I said x2']);
+});
+
+test('earlier versions can read a repeated chord line, and one that is still empty', () => {
   const { doc } = JSON.parse(writeSession(fullSong()));
   expect(doc[3]).toEqual({ t: 'chords', s: 'Am  F  x4', rep: 4 });
+  const empty = { ...line('', 'chords'), follows: true as const };
+  expect(JSON.parse(writeSession({ tuning: 'std', blocks: [line('Title'), empty] })).doc[1]).toEqual({ t: 'text', s: '' });
 });
 
 test('files from the first version still open', () => {

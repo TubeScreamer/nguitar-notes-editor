@@ -47,7 +47,8 @@ No tool the owner tried covered both halves.
 - **Tabs are typed into a grid** (session-settled: user-directed — chosen over a typed shorthand: the shorthand was not clear when tried). Governs R10, R12.
 - **Vibrato and other effects sit above the note** (session-settled: user-directed — chosen over writing them inside the string). Governs R11, R15.
 - **The owner sets the tab width** (session-settled: user-directed — chosen over rows kept short enough for a phone: solos are learned at the computer). Governs R18.
-- **Repeat is only a count, set with a button** (session-settled: user-directed after the first use of 1.0.1 — replaces the repeat sign `:||`, which the owner did not like; chosen over typing `x4` among chords, because a shape such as `x244xx` begins the same way). Governs R19, R20.
+- **Repeat is only a count, written with `*` everywhere** (session-settled: user-directed after using 1.0.1 and 1.1.0 — replaces the repeat sign `:||` and then `4 times`, which the owner did not like; chosen over `x4`, because x belongs to shapes such as `x244xx` and to muted notes). Governs R5, R19, R20.
+- **Enter after a chord line starts another chord line** (session-settled: user-directed after using 1.1.0 — the owner usually writes several lines of chords in a row). Only chords do this. Governs R49.
 - **The editor updates itself from its File menu** (session-settled: user-directed after the first use of 1.0.1 — chosen over running the install line again: the owner does not want to leave the browser for it). Governs R35, R48.
 - **Controls are grouped in one calm header** (session-settled: user-directed — chosen over rows of equal buttons: those looked chaotic and unprofessional). Governs R41, R42, R43, R44.
 - **Google Docs copy is the only text output** (session-settled: user-directed — chosen over an extra text file: the copy is enough). Governs R31.
@@ -63,7 +64,7 @@ No tool the owner tried covered both halves.
 - R2. The editor recognises a line's type from what is typed: chord names alone make a chord line, a part name makes a part heading, and `tab` followed by Enter starts a tab.
 - R3. On an empty line the Tab key switches between text, chords, tab and part; on a line with content it only moves ahead and never changes the type.
 - R4. A type the owner sets by hand stays, including after copying, pasting, saving and loading.
-- R5. Part headings (Intro, Verse, Pre-Chorus, Chorus, Bridge, Solo, Interlude, Outro) have their own style and can carry a number and a repeat count, such as `Verse 2` or `Chorus x2`.
+- R5. Part headings (Intro, Verse, Pre-Chorus, Chorus, Bridge, Solo, Interlude, Outro) have their own style and can carry a number and a repeat count, such as `Verse 2` or `Chorus *2`. A typed `x2` becomes `*2`.
 
 **Chords**
 
@@ -84,7 +85,7 @@ No tool the owner tried covered both halves.
 - R17. A fretboard shows the current note and adds a note when clicked. It can be hidden.
 - R18. The owner sets each tab's width by dragging its edge, with buttons, or as one long line without a limit. Changing the width loses no notes, and a new tab starts with the last width used.
 - R19. There is no repeat sign. In a song from an earlier version, a sign at the end of a tab or chord line becomes a count, and one in the middle a bar line.
-- R20. The Repeat buttons give a count to a chord line, a tab or a part. It stands behind a chord line as `4 times`, neither bold nor coloured, and behind a tab as `x4`. Typing on a chord line never sets or changes it.
+- R20. The Repeat buttons give a count to a chord line, a tab or a part. It is written `*4`: behind a chord line neither bold nor coloured, behind a tab, and in a part heading. On a chord line `*4` can also be typed at the end; `x4` is never read as a count there.
 - R21. The tuning can be standard, Drop D, half step down, Open G or DADGAD. Changing it renames the strings and leaves the fret numbers as they are.
 
 **Selecting and copying inside the song**
@@ -134,6 +135,7 @@ No tool the owner tried covered both halves.
 - R46. When the editor is open in two tabs, both show the newest version of the song and neither overwrites the other's changes.
 - R47. If the browser cannot keep the song, the header says so and points to saving to a file.
 - R48. The File menu shows the version and updates to the latest one without a terminal, keeping the open song. An update that fails or does not start leaves the editor as it was. Nothing is downloaded unless the owner asks.
+- R49. Enter on a chord line starts another chord line. It becomes text, as typed, once its first word shows that it holds no chords. An empty chord line shows no suggestion.
 
 ### Key Flows
 
@@ -327,7 +329,7 @@ README.md
   - `x3555x` and `x-10-12-12-11-x` are chords; `3555` is not.
   - Correcting a chord to a longer name keeps the next chords in their columns when there is room.
   - `verse 2`, `pre chorus` and `CHORUS x2` become `Verse 2`, `Pre-Chorus` and `Chorus x2`.
-  - `Am F` with a count of 4 reads `Am F  4 times`; setting its count to 1 removes the words.
+  - `Am F` with a count of 4 reads `Am F  *4`; setting its count to 1 removes it.
   - A line set to text by hand stays text when it reads `A`.
   - A word on a chord line that is not a chord is reported and left as typed.
 - **Verification:** All scenarios pass without a browser.
