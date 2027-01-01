@@ -22,23 +22,29 @@ test('the header keeps its height whatever is being edited', async ({ editor, pa
 test('buttons that do not apply are dimmed and do nothing', async ({ editor }) => {
   await expect(editor.headerButton('Undo')).toBeDisabled();
   await editor.keys('Title', 'Enter', 'words');
-  await expect(editor.headerButton('Repeat more')).toBeDisabled();
-  await editor.headerButton('Repeat more').click({ force: true });
+  await editor.headerButton('Redo').click({ force: true });
   await editor.keys('!');
   await expect(editor.line(1)).toHaveValue('words!');
   await editor.keys('ControlOrMeta+a');
   await expect(editor.headerButton('Tab')).toBeDisabled();
 });
 
-test('the line type and the count follow the cursor', async ({ editor, page }) => {
+test('the line type follows the cursor, and Repeat is only there for what can be repeated', async ({ editor, page }) => {
+  const repeat = page.locator('#repeat');
+  await expect(repeat).toBeHidden();
   await editor.keys('Title', 'Enter', 'am f', 'Enter', 'words');
   await expect(editor.headerButton('Text')).toHaveAttribute('aria-pressed', 'true');
+  await expect(repeat).toBeHidden();
   await editor.keys('ArrowUp');
   await expect(editor.headerButton('Chords')).toHaveAttribute('aria-pressed', 'true');
-  await editor.headerButton('Repeat more').click();
-  await editor.headerButton('Repeat more').click();
-  await expect(page.locator('#repeat-count')).toHaveText('x3');
-  await expect(editor.line(1)).toHaveValue('Am F  :|| x3');
+  await expect(repeat).toBeVisible();
+  await editor.keys('ArrowDown', 'Enter', 'chorus', 'Enter', 'tab', 'Enter');
+  await expect(repeat).toBeVisible();
+  await editor.keys('ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp');
+  await expect(editor.headerButton('Part')).toHaveAttribute('aria-pressed', 'true');
+  await expect(repeat).toBeVisible();
+  await editor.keys('ControlOrMeta+a');
+  await expect(repeat).toBeHidden();
 });
 
 test('the part menu works with arrow keys, and Escape leaves the cursor where it was', async ({ editor, page }) => {

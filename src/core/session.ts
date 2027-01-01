@@ -1,4 +1,5 @@
-import { MAX_REPEAT, line, newCursor, type Block, type LineType, type Song } from './song';
+import { isChordLine } from './chords';
+import { MAX_REPEAT, line, newCursor, type Block, type Line, type LineType, type Song } from './song';
 import { DOC_WIDTH, NO_LIMIT, emptyColumn, isSign, written, type Cell } from './tab';
 import { TUNINGS, type Tuning } from './tunings';
 
@@ -12,6 +13,8 @@ const VERSION = 1;
 export const MIN_WIDTH = 24;
 export const MAX_WIDTH = 400;
 const FRET = /^[\dxhpbr/\\]*$/;
+/** Before version 1.1 of the editor a repeat was written with the sign :|| */
+const SIGN = ':';
 const LINE_TYPES: readonly string[] = ['text', 'chords', 'section'] satisfies LineType[];
 
 type Data = Record<string, unknown>;
@@ -30,29 +33,46 @@ export function readAll<T>(values: unknown, read: (value: unknown) => T | null):
 export const packCell = (cell: Cell) => (isSign(cell) ? cell : { n: cell.notes, tx: cell.text, ch: cell.chord, fx: cell.effect });
 
 export function unpackCell(value: unknown): Cell | null {
-  if (value === '|' || value === ':') return value;
+  if (value === '|' || value === SIGN) return '|';
   if (!isData(value)) return null;
   const { n: notes, tx: text, ch: chord, fx: effect } = value;
   if (!Array.isArray(notes) || notes.length !== 6 || !notes.every((note) => isText(note) && FRET.test(note))) return null;
   return isText(text) && isText(chord) && isText(effect) ? { notes: [...notes], text, chord, effect } : null;
 }
 
-export const packBlock = (block: Block) =>
-  block.type === 'tab'
-    ? { t: 'tab', cols: written(block).map(packCell), rep: block.repeat, w: block.width }
-    : { t: block.type, s: block.text.trimEnd(), ...(block.fixed && { lock: true }) };
+export function packBlock(block: Block) {
+  if (block.type === 'tab') return { t: 'tab', cols: written(block).map(packCell), rep: block.repeat, w: block.width };
+  const text = block.text.trimEnd();
+  const repeat = text && block.repeat;
+  // also as words behind the chords, because that is all version 1.0 of the editor can read
+  return { t: block.type, s: text + (repeat ? `  x${repeat}` : ''), ...(repeat && { rep: repeat }), ...(block.fixed && { lock: true }) };
+}
 
 export function unpackBlock(value: unknown): Block | null {
   if (!isData(value)) return null;
   if (value.t === 'tab') {
-    const columns = readAll(value.cols, unpackCell);
+    const endsWithSign = Array.isArray(value.cols) && value.cols.at(-1) === SIGN;
+    const columns = readAll(endsWithSign ? (value.cols as unknown[]).slice(0, -1) : value.cols, unpackCell);
     if (!columns) return null;
+    const repeat = within(value.rep, 1, MAX_REPEAT, 1);
     const width = value.w === NO_LIMIT ? NO_LIMIT : within(value.w, MIN_WIDTH, MAX_WIDTH, DOC_WIDTH);
     if (!columns.length) columns.push(emptyColumn());
-    return { type: 'tab', columns, repeat: within(value.rep, 1, MAX_REPEAT, 1), width, cursor: newCursor(), anchor: null };
+    return { type: 'tab', columns, repeat: endsWithSign ? Math.max(2, repeat) : repeat, width, cursor: newCursor(), anchor: null };
   }
   if (!isText(value.t) || !LINE_TYPES.includes(value.t) || !isText(value.s)) return null;
-  return { ...line(value.s.replace(/[\r\n]+/g, ' '), value.t as LineType), ...(value.lock === true && { fixed: true }) };
+  const read = line(value.s.replace(/[\r\n]+/g, ' '), value.t as LineType);
+  if (value.lock === true) return { ...read, fixed: true };
+  const repeat = within(value.rep, 1, MAX_REPEAT, 1);
+  return repeat > 1 && read.type === 'chords' ? { ...read, text: read.text.replace(/\s+x\d+$/, ''), repeat } : withoutSign(read);
+}
+
+/** A chord line from before version 1.1: the sign at its end becomes the count, and one between chords a bar line. */
+function withoutSign(read: Line): Line {
+  if (read.type === 'section' || !read.text.includes(SIGN)) return read;
+  const [, before, count] = read.text.match(/^(.*?)\s*:\|{1,2}(?:\s+[x×](\d+))?\s*$/) ?? [];
+  const text = (before ?? read.text).replace(/(?<!\S)(\|{1,2}:|:\|{0,2})(?!\S)/g, (sign) => sign.replace(SIGN, ' ')).trimEnd();
+  if (read.type !== 'chords' && !isChordLine(text)) return read;
+  return before === undefined ? { ...read, text } : { type: 'chords', text, repeat: within(Number(count ?? 2), 2, MAX_REPEAT, 2) };
 }
 
 export const writeSession = (song: Song) => JSON.stringify({ app: APP, version: VERSION, tune: song.tuning, doc: song.blocks.map(packBlock) });

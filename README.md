@@ -7,12 +7,15 @@ An offline editor for guitar notes. Write lyrics, chords and tabs with a guitar 
    Riff
    Am            F
            ~~~   P.M.|
-e|-------------|--------|| x4
-B|-------------|--------||
-G|-----5h7-7b9-|-------:||
-D|-5/7---------|-7-7-7-:||
-A|-------------|-7-7-7--||
-E|-------------|-5-5-5--||
+e|-------------|-------| x4
+B|-------------|-------|
+G|-----5h7-7b9-|-------|
+D|-5/7---------|-7-7-7-|
+A|-------------|-7-7-7-|
+E|-------------|-5-5-5-|
+
+[Verse 1]
+Am  F  C  G  4 times
 ```
 
 ## Install on a Mac
@@ -50,11 +53,15 @@ Then open **nguitar notes** like any other application. It opens as a tab in Chr
 
 ## Update
 
-Run the same line again. Your songs stay as they are. Reload the editor if it was open.
+Choose **File, Update to the latest version**. The editor gets the new version from GitHub and goes on with the song you have open. The number next to it is the version you have now.
+
+Version 1.0 does not have this menu item yet. To get from there to a later version, run the install line once more and reload the editor.
+
+The update is kept in Chrome, next to your songs. If you clear Chrome's browsing data, you are back on the version you installed; update again.
 
 ## Your songs
 
-The editor works without an internet connection. Every change is kept in Chrome on that computer. Use **File, Save Session As** for a lasting copy; clearing Chrome's browsing data removes what was not saved to a file.
+The editor works without an internet connection, and uses it only when you choose to update. Every change is kept in Chrome on that computer. Use **File, Save Session As** for a lasting copy; clearing Chrome's browsing data removes what was not saved to a file.
 
 To move a song to another computer, save it as a session, copy the `.gnotes` file there, and open it with **File, Load Session**.
 
@@ -94,4 +101,4 @@ Where things are:
 
 Every change goes through a pull request. GitHub runs all checks on Linux and macOS and only lets it in when they pass.
 
-To publish a version, raise `version` in `package.json`, then tag it, for example `v1.1.0`.
+To publish a version, raise `version` in `package.json`, merge, then tag it, for example `v1.1.0`. GitHub makes the release and puts the page on the branch `published`, where installed editors look for updates.

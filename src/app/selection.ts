@@ -1,5 +1,5 @@
 import type { Clip } from '../core/clip';
-import { kindOf, line, type Block, type Place } from '../core/song';
+import { kindOf, line, type Block, type Line, type Place } from '../core/song';
 import { isSign } from '../core/tab';
 import { copyCells, cutCells } from '../core/tab-edit';
 import { charWidth, hasCommand, sheet } from './dom';
@@ -87,12 +87,13 @@ export function selectedClip(): Clip | null {
 /** Only the chords of the selection: chord lines, and the names above tabs. */
 export function selectedChords(): Clip {
   const { mode, left, right } = state.selection!;
-  const names = selectedIndexes().flatMap((i) => {
+  const lines = selectedIndexes().map((i): Line => {
     const block = blocks()[i];
-    if (block.type === 'tab') return block.columns.flatMap((cell) => (isSign(cell) || !cell.chord ? [] : cell.chord)).join('  ');
-    return kindOf(state.song, i) === 'chords' ? (mode === 'box' ? block.text.slice(left, right) : block.text) : '';
+    if (block.type === 'tab') return line(block.columns.flatMap((cell) => (isSign(cell) || !cell.chord ? [] : cell.chord)).join('  '), 'chords');
+    if (kindOf(state.song, i) !== 'chords') return line();
+    return mode === 'box' ? line(block.text.slice(left, right), 'chords') : { ...block, type: 'chords' };
   });
-  return { kind: 'lines', blocks: names.filter(Boolean).map((text) => line(text, 'chords')) };
+  return { kind: 'lines', blocks: lines.filter((chords) => chords.text) };
 }
 
 const textAt = (index: number) => {

@@ -3,11 +3,11 @@ import { newTab, type Tab } from '../../src/core/song';
 import { NO_LIMIT, emptyColumn, tabText, type Cell } from '../../src/core/tab';
 import { TUNINGS, type Tuning } from '../../src/core/tunings';
 
-/** Columns from short notes: "D5/7" is 5/7 on the D string, "|" and ":" are signs, "+" stacks notes. */
+/** Columns from short notes: "D5/7" is 5/7 on the D string, "|" is a bar line, "+" stacks notes. */
 const STRINGS = ['e', 'B', 'G', 'D', 'A', 'E'];
 function columns(short: string): Cell[] {
   return short.split(' ').map((word) => {
-    if (word === '|' || word === ':') return word;
+    if (word === '|') return word;
     const column = emptyColumn();
     for (const note of word.split('+')) column.notes[STRINGS.indexOf(note[0])] = note.slice(1);
     return column;
@@ -40,12 +40,8 @@ test('rows without anything in them are left out above the strings', () => {
   expect(shown(tab('G5 G7'))).toEqual(['e|-----|', 'B|-----|', 'G|-5-7-|', 'D|-----|', 'A|-----|', 'E|-----|']);
 });
 
-test('the repeat sign and the count end the tab', () => {
-  const ending = ['e|------|| x4', 'B|------||', 'G|-5-7-:||', 'D|-----:||', 'A|------||', 'E|------||'];
-  expect(shown(tab('G5 G7', { repeat: 4 }))).toEqual(ending);
-  expect(shown(tab('G5 G7 :', { repeat: 4 })), 'a typed sign is not doubled').toEqual(ending);
-  expect(shown(tab('G5 G7 :'))[2]).toBe('G|-5-7-:||');
-  expect(shown(tab('G5 : G7'))[2]).toBe('G|-5-:||-7-|');
+test('the count stands behind the tab', () => {
+  expect(shown(tab('G5 G7', { repeat: 4 }))).toEqual(['e|-----| x4', 'B|-----|', 'G|-5-7-|', 'D|-----|', 'A|-----|', 'E|-----|']);
 });
 
 test('an effect over several notes stretches from the first to the last', () => {
@@ -94,7 +90,7 @@ test('whatever is in a tab, its strings line up and stay inside the chosen width
             cells.push(column);
             if (i % 8 === 7) cells.push('|');
           }
-          if (end) cells.push(':');
+          if (end) cells.push('|');
           const rows = tabText({ ...newTab(width), columns: cells, repeat }, 'std');
           const label = `width ${width}, count ${repeat}, ${length} notes ${end}`;
           expect(Math.max(...rows.map((row) => row.text.length)), label).toBeLessThanOrEqual(width);

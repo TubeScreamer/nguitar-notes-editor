@@ -19,9 +19,9 @@ for (const word of ['bad', 'add', 'face', 'dad', 'edge', 'hello', '3555', 'big']
     expect(isChordLine(word)).toBe(false);
   });
 
-test('bar lines, repeat signs and counts are allowed between chords but are no chord line alone', () => {
-  for (const line of ['Am F :|| x4', '| Am | F |', 'Am % F', 'C  ||: G']) expect(isChordLine(line), line).toBe(true);
-  for (const line of [':|| x4', '| |', '']) expect(isChordLine(line), line).toBe(false);
+test('bar lines and counts are allowed between chords but are no chord line alone', () => {
+  for (const line of ['Am F x4', '| Am | F |', 'Am % F', 'C  || G']) expect(isChordLine(line), line).toBe(true);
+  for (const line of ['| x4', '| |', '', 'Am F :||']) expect(isChordLine(line), line).toBe(false);
 });
 
 test('correcting a line keeps later chords in their columns when there is room', () => {
@@ -30,7 +30,7 @@ test('correcting a line keeps later chords in their columns when there is room',
 });
 
 test('words that are not chords are listed', () => {
-  expect(notChords('Am Fxx G hey :||')).toEqual(['Fxx', 'hey']);
+  expect(notChords('Am Fxx G hey |')).toEqual(['Fxx', 'hey']);
 });
 
 test('capitals appear while typing, the rest when the chord is finished', () => {

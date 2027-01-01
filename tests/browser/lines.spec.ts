@@ -2,18 +2,18 @@ import { expect, test } from './editor';
 
 test('a whole song is typed with the keyboard alone', async ({ editor }) => {
   await editor.keys('My song', 'Enter', 'intro', 'Enter', 'tab', 'Enter');
-  await editor.keys('5h7', 'Space', '7b9', '~', '|57:', 'Enter');
+  await editor.keys('5h7', 'Space', '7b9', '~', '|57', 'Enter');
   await editor.keys('verse 1', 'Enter', 'am          f', 'Enter', 'Words go under the chords');
   expect(await editor.text()).toBe(`My song
 
 [Intro]
        ~~~
-e|---------|------||
-B|---------|------||
-G|-5h7-7b9-|-5-7-:||
-D|---------|-----:||
-A|---------|------||
-E|---------|------||
+e|---------|-----|
+B|---------|-----|
+G|-5h7-7b9-|-5-7-|
+D|---------|-----|
+A|---------|-----|
+E|---------|-----|
 
 [Verse 1]
 Am          F
@@ -195,4 +195,64 @@ test('shortcuts and tab letters work while another alphabet is switched on', asy
   expect(await editor.string(1)).not.toContain('5h7');
   await press('ф', 'KeyA', true);
   await expect(page.locator('.in-selection')).toHaveCount(2);
+});
+
+test('a chord line gets its count from the button, in plain letters behind the chords', async ({ editor, page }) => {
+  const times = page.locator('.times');
+  await editor.keys('Title', 'Enter', 'Tab');
+  await expect(editor.headerButton('Repeat more')).toBeDisabled();
+  await editor.keys('am', 'Tab', 'f ');
+  for (let i = 0; i < 3; i++) await editor.headerButton('Repeat more').click();
+  await expect(times).toHaveText(/ 4 times$/);
+  await expect(page.locator('#repeat-count')).toHaveText('x4');
+  const look = (element: Element) => [getComputedStyle(element).fontWeight, getComputedStyle(element).color];
+  expect(await times.evaluate(look)).toEqual(['400', await editor.line(0).evaluate((title) => getComputedStyle(title).color)]);
+  await editor.keys('x244xx c'); // typing goes on among the chords, in front of the count
+  await expect(editor.line(1)).toHaveValue('Am  F x244xx C');
+  const ends = await times.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element.querySelector('span')!);
+    const chords = range.getBoundingClientRect();
+    range.selectNodeContents(element.lastChild!);
+    return { chords: chords.right, count: range.getBoundingClientRect().left, field: element.previousElementSibling!.getBoundingClientRect().top, top: element.getBoundingClientRect().top };
+  });
+  expect(ends.count).toBeGreaterThanOrEqual(ends.chords);
+  expect(Math.abs(ends.top - ends.field)).toBeLessThan(1);
+  await editor.keys('Enter', 'words');
+  expect(await editor.text()).toBe('Title\nAm  F x244xx C  4 times\nwords');
+  await page.reload();
+  expect(await editor.text()).toBe('Title\nAm  F x244xx C  4 times\nwords');
+  await editor.line(1).click();
+  for (let i = 0; i < 3; i++) await editor.headerButton('Repeat less').click();
+  await expect(times).toHaveCount(0);
+  await editor.headerButton('Undo').click();
+  await expect(times).toHaveText(/ 2 times$/);
+});
+
+test('the count keeps to the end of its line when lines are split, joined, copied or made into text', async ({ editor }) => {
+  await editor.keys('Title', 'Enter', 'Tab', 'am f c');
+  await editor.headerButton('Repeat more').click();
+  await editor.keys('ArrowLeft', 'Enter');
+  expect(await editor.text()).toBe('Title\nAm F\nC  2 times');
+  await editor.keys(' ', 'ArrowLeft', 'Backspace'); // right after Enter the cursor is at the start
+  expect(await editor.text()).toBe('Title\nAm F C  2 times');
+  await editor.keys('ControlOrMeta+a', 'ControlOrMeta+c', 'ControlOrMeta+v');
+  expect(await editor.text()).toBe('Title\nAm F C  2 times\nTitle\nAm F C  2 times');
+  await editor.line(1).click();
+  await editor.headerButton('Text').click();
+  await expect(editor.line(1)).toHaveValue('Am F C  2 times');
+  await editor.headerButton('Chords').click();
+  await expect(editor.line(1)).toHaveValue('Am F C');
+  expect(await editor.text()).toContain('Title\nAm F C  2 times\n');
+});
+
+test('a count that does not fit goes to the next row, and nothing lies over it', async ({ editor, page }) => {
+  const perRow = await page.evaluate(() => Math.floor((document.querySelector('#sheet textarea')!.clientWidth - 12) / (document.querySelector('.probe')?.clientWidth || 9.63)));
+  await editor.keys('Title', 'Enter', 'Tab', 'Am '.repeat(Math.floor(perRow / 3)).trim());
+  await editor.headerButton('Repeat more').click();
+  await editor.keys('Enter', 'words');
+  const [line, times, next] = await Promise.all([editor.line(1), page.locator('.times'), editor.line(2)].map((part) => part.boundingBox()));
+  expect(times!.height).toBe(line!.height);
+  expect(next!.y).toBeGreaterThanOrEqual(times!.y + times!.height - 1);
+  expect(times!.height).toBeGreaterThan(40);
 });

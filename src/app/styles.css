@@ -63,7 +63,7 @@ header { position: sticky; top: 0; z-index: 20; background: #fff; border-bottom:
 .stepper { display: flex; align-items: center; flex: none; color: var(--quiet); }
 .stepper > span { margin-right: 5px; }
 .stepper .button { width: 28px; height: 28px; padding: 0; justify-content: center; color: var(--ink); }
-.stepper .button:disabled, .stepper.off output { color: var(--off); font-weight: 400; }
+.stepper .button:disabled { color: var(--off); }
 .stepper :is(output, strong) { min-width: 32px; text-align: center; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .tuning { display: flex; align-items: center; gap: 6px; flex: none; color: var(--quiet); }
@@ -103,6 +103,9 @@ main { display: grid; grid-template-columns: minmax(0, 900px); justify-content: 
 .line.title { margin-bottom: 8px; font: 700 27px/1.35 system-ui, sans-serif; }
 .line.section { margin: 12px 0 6px; padding: 2px 10px; border-left: 4px solid var(--ink); border-radius: 3px; background: #edf1f4; font: 700 18px/1.5 system-ui, sans-serif; }
 .line.chords { color: var(--chord); font-weight: 700; }
+/* lies over its chord line, wraps like it, and shows only what stands behind the chords */
+.times { position: relative; padding: 0 6px; white-space: pre-wrap; overflow-wrap: break-word; color: var(--ink); font: 16px/1.5 var(--fixed-width); pointer-events: none; }
+.times span { visibility: hidden; font-weight: 700; }
 .in-selection, .line.in-selection { background: var(--selected); }
 .box { position: absolute; border-radius: 2px; background: #3a8fd055; pointer-events: none; }
 

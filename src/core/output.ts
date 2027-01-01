@@ -1,4 +1,4 @@
-import { kindOf, type Block, type Kind, type Line, type Song, type Tab } from './song';
+import { kindOf, timesLabel, withTimes, type Block, type Kind, type Line, type Song, type Tab } from './song';
 import { tabText } from './tab';
 import type { Tuning } from './tunings';
 
@@ -18,11 +18,13 @@ export const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(
 const keepSpaces = (text: string) => escapeHtml(text).replace(/ /g, '\u00a0');
 const fixedLine = (html: string, style = '') => `<p style="${FIXED_WIDTH}${style}">${html || '<br>'}</p>`;
 
+const chordsHtml = (text: string) => `<span style="${FIXED_WIDTH}${CHORD}">${keepSpaces(text)}</span>`;
+
 function tabHtml(tab: Tab, tuning: Tuning): string {
   const paragraphs: string[][] = [[]];
   for (const row of tabText(tab, tuning)) {
     if (row.lane === 'gap') paragraphs.push([], []);
-    else paragraphs.at(-1)!.push(row.lane === 'chord' ? `<span style="${FIXED_WIDTH}${CHORD}">${keepSpaces(row.text)}</span>` : keepSpaces(row.text));
+    else paragraphs.at(-1)!.push(row.lane === 'chord' ? chordsHtml(row.text) : keepSpaces(row.text));
   }
   return paragraphs.map((rows) => fixedLine(rows.join('<br>'))).join('');
 }
@@ -33,7 +35,9 @@ export function asHtml(items: Item[], tuning: Tuning): string {
     if (block.type === 'tab') return tabHtml(block, tuning);
     if (kind === 'title') return `<h1 style="${TITLE}">${escapeHtml(block.text)}</h1>`;
     if (kind === 'section') return `<h2 style="${PART}">${escapeHtml(block.text)}</h2>`;
-    return fixedLine(keepSpaces(block.text.trimEnd()), kind === 'chords' ? CHORD : '');
+    const words = block.text.trimEnd();
+    if (kind === 'chords' && timesLabel(block)) return fixedLine(chordsHtml(words) + keepSpaces(`  ${timesLabel(block)}`)); // the count is no chord
+    return fixedLine(keepSpaces(words), kind === 'chords' ? CHORD : '');
   });
   return `<meta charset="utf-8">${parts.join('')}`;
 }
@@ -45,7 +49,7 @@ export function asText(items: Item[], tuning: Tuning): string {
     else if (kind === 'section') {
       if (out.at(-1)) out.push('');
       out.push(`[${block.text}]`);
-    } else out.push(block.text.trimEnd());
+    } else out.push(kind === 'chords' ? withTimes(block) : block.text.trimEnd());
   }
   return out.join('\n');
 }

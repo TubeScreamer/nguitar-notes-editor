@@ -1,5 +1,6 @@
 import { correctWhileTyping, jumpAhead, keepChordsInPlace, notChords } from '../core/chords';
-import { kindOf, line, newTab, tidyLine, type Kind, type Line } from '../core/song';
+import { kindOf, line, newTab, tidyLine, timesLabel, withTimes, type Kind, type Line } from '../core/song';
+import { escapeHtml } from '../core/output';
 import { chordAbove, insertAfter, nextKind } from './commands';
 import { hasCommand } from './dom';
 import { selectLines } from './selection';
@@ -20,7 +21,23 @@ export function paintLine(element: HTMLTextAreaElement, index: number): void {
   element.className = `line ${kind}`;
   element.placeholder = kind === 'title' ? 'Song title' : document.activeElement === element ? PLACEHOLDERS[kind]! : '';
   element.style.height = 'auto';
-  element.style.height = `${element.scrollHeight}px`;
+  const times = paintTimes(element, kind === 'chords' ? timesLabel(lineAt(index)) : '');
+  const height = Math.max(element.scrollHeight, times?.offsetHeight ?? 0);
+  element.style.height = `${height}px`;
+  if (times) Object.assign(times.style, { height: `${height}px`, marginTop: `-${height}px` });
+}
+
+/** Shows how often a chord line is played, behind its chords and out of reach of the cursor. */
+function paintTimes(element: HTMLTextAreaElement, label: string): HTMLElement | null {
+  const next = element.nextElementSibling;
+  const shown = next instanceof HTMLElement && next.className === 'times' ? next : null;
+  if (!label) return shown?.remove() ?? null;
+  const times = shown ?? document.createElement('div');
+  times.className = 'times';
+  times.style.height = 'auto';
+  times.innerHTML = `<span aria-hidden="true">${escapeHtml(element.value)}</span>  ${label}`;
+  if (!shown) element.after(times);
+  return times;
 }
 
 /** While a chord line is being edited, the chords behind the caret keep their places. */
@@ -140,9 +157,15 @@ function onEnter(element: HTMLTextAreaElement, index: number): void {
     render();
     return focusBlock(index + 1);
   }
-  lineAt(index).text = text.slice(0, element.selectionStart);
+  const here = lineAt(index);
+  const rest = line(text.slice(element.selectionEnd));
+  here.text = text.slice(0, element.selectionStart);
+  if (here.repeat && rest.text.trim()) { // the count stands at the end, so it goes along
+    Object.assign(rest, { type: 'chords', repeat: here.repeat });
+    delete here.repeat;
+  }
   tidyLine(state.song, index);
-  insertAfter(index, line(text.slice(element.selectionEnd)));
+  insertAfter(index, rest);
 }
 
 function joinWithPrevious(index: number): void {
@@ -168,6 +191,8 @@ function joinWithPrevious(index: number): void {
     return focusBlock(index - 1);
   }
   const caret = previous.text.length;
+  if (here.repeat && kindOf(state.song, index - 1) === 'chords') Object.assign(previous, { type: 'chords', repeat: here.repeat });
+  else if (here.repeat) here.text = withTimes(here);
   previous.text += here.text;
   blocks().splice(index, 1);
   render();

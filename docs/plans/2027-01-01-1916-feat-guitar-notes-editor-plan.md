@@ -47,7 +47,8 @@ No tool the owner tried covered both halves.
 - **Tabs are typed into a grid** (session-settled: user-directed — chosen over a typed shorthand: the shorthand was not clear when tried). Governs R10, R12.
 - **Vibrato and other effects sit above the note** (session-settled: user-directed — chosen over writing them inside the string). Governs R11, R15.
 - **The owner sets the tab width** (session-settled: user-directed — chosen over rows kept short enough for a phone: solos are learned at the computer). Governs R18.
-- **Repeat is only a sign and a count** (session-settled: user-directed — chosen over logic that repeats chosen bars: the owner places the sign where it belongs). Governs R19, R20.
+- **Repeat is only a count, set with a button** (session-settled: user-directed after the first use of 1.0.1 — replaces the repeat sign `:||`, which the owner did not like; chosen over typing `x4` among chords, because a shape such as `x244xx` begins the same way). Governs R19, R20.
+- **The editor updates itself from its File menu** (session-settled: user-directed after the first use of 1.0.1 — chosen over running the install line again: the owner does not want to leave the browser for it). Governs R35, R48.
 - **Controls are grouped in one calm header** (session-settled: user-directed — chosen over rows of equal buttons: those looked chaotic and unprofessional). Governs R41, R42, R43, R44.
 - **Google Docs copy is the only text output** (session-settled: user-directed — chosen over an extra text file: the copy is enough). Governs R31.
 - **The repository is public** (session-settled: user-directed — chosen over private: a free account can block failing changes only in a public repository). Governs R37, R39.
@@ -82,8 +83,8 @@ No tool the owner tried covered both halves.
 - R16. Vibrato, palm mute, pitch shift and let ring applied to several notes stretch across those notes.
 - R17. A fretboard shows the current note and adds a note when clicked. It can be hidden.
 - R18. The owner sets each tab's width by dragging its edge, with buttons, or as one long line without a limit. Changing the width loses no notes, and a new tab starts with the last width used.
-- R19. The `:` key places the repeat sign `:||` at the cursor in a tab, and the sign can be typed on a chord line.
-- R20. A tab or chord line can be given a repeat count, which ends it with the sign and the count, such as `:|| x4`.
+- R19. There is no repeat sign. In a song from an earlier version, a sign at the end of a tab or chord line becomes a count, and one in the middle a bar line.
+- R20. The Repeat buttons give a count to a chord line, a tab or a part. It stands behind a chord line as `4 times`, neither bold nor coloured, and behind a tab as `x4`. Typing on a chord line never sets or changes it.
 - R21. The tuning can be standard, Drop D, half step down, Open G or DADGAD. Changing it renames the strings and leaves the fret numbers as they are.
 
 **Selecting and copying inside the song**
@@ -110,7 +111,7 @@ No tool the owner tried covered both halves.
 **Installing and running**
 
 - R34. The editor works without an internet connection, is hosted nowhere, and behaves the same in Chrome on Linux and macOS.
-- R35. Installing takes one documented step on each system and needs no developer tools. The same step updates an existing installation.
+- R35. Installing takes one documented step on each system and needs no developer tools. The same step updates an existing installation, and so does R48.
 - R36. A session saved by an earlier version opens in every later version.
 
 **Project and quality**
@@ -123,7 +124,7 @@ No tool the owner tried covered both halves.
 **Look and controls**
 
 - R41. The controls sit in a header that stays in view, with one row for the file and the Google Docs button, one for line type, repeat and tuning, and one for the current line or selection.
-- R42. The header keeps its height while the owner works, and a control that does not apply is dimmed instead of removed from the first two rows.
+- R42. The header keeps its height while the owner works, and a control that does not apply is dimmed instead of removed from the first two rows. Repeat is the exception: it is only shown for what can be repeated.
 - R43. New song, load and save are in a File menu, and the header shows the open file's name and whether the latest changes are in the file or only auto-saved.
 - R44. A button that shows only a sign gives its name when pointed at.
 - R45. The editor is called nguitar notes and its logo is a blue guitar pick with a white N, also used as the browser tab icon.
@@ -132,6 +133,7 @@ No tool the owner tried covered both halves.
 
 - R46. When the editor is open in two tabs, both show the newest version of the song and neither overwrites the other's changes.
 - R47. If the browser cannot keep the song, the header says so and points to saving to a file.
+- R48. The File menu shows the version and updates to the latest one without a terminal, keeping the open song. An update that fails or does not start leaves the editor as it was. Nothing is downloaded unless the owner asks.
 
 ### Key Flows
 
@@ -325,7 +327,7 @@ README.md
   - `x3555x` and `x-10-12-12-11-x` are chords; `3555` is not.
   - Correcting a chord to a longer name keeps the next chords in their columns when there is room.
   - `verse 2`, `pre chorus` and `CHORUS x2` become `Verse 2`, `Pre-Chorus` and `Chorus x2`.
-  - `Am F :|| x4` stays a chord line; setting its count to 1 removes the sign and the count.
+  - `Am F` with a count of 4 reads `Am F  4 times`; setting its count to 1 removes the words.
   - A line set to text by hand stays text when it reads `A`.
   - A word on a chord line that is not a chord is reported and left as typed.
 - **Verification:** All scenarios pass without a browser.

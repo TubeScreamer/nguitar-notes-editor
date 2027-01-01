@@ -2,8 +2,8 @@
 const NAME = /^[A-G](#|b)?(maj|m|dim|aug|sus|add|\+|°)?(6\/9|\d{0,2})((maj|sus|add|b|#|no)\d{1,2})*(\/[A-G](#|b)?)?$/;
 /** Fingerings, low string first: x3555x, or x-10-12-12-11-x above the ninth fret. */
 const SHAPE = /^([xX\d]{6}|([xX]|\d{1,2})(-([xX]|\d{1,2})){5})$/;
-/** What may stand between chords: bar lines, repeat signs (also half typed), counts. */
-const BETWEEN = /^(\|{1,2}:?|:\|{0,2}|-|%|[x×]\d{1,2}|N\.C\.|\(|\))$/;
+/** What may stand between chords: bar lines and counts. */
+const BETWEEN = /^(\|{1,2}|-|%|[x×]\d{1,2}|N\.C\.|\(|\))$/;
 const PARTS_OF_CHORD = /^([a-gA-G])([#b♯♭]?)((?:m|min)?6\/9|[^/]*)(?:\/([a-gA-G])([#b♯♭]?))?$/;
 
 const accidental = (sign = '') => sign.replace('♯', '#').replace('♭', 'b');

@@ -11,12 +11,12 @@ const songText = (song: Song) => asText(songItems(song), song.tuning);
 
 function fullSong(): Song {
   const tab = newTab(44);
-  for (const key of '5h7|12:') enterKey(tab, key);
+  for (const key of '5h7|12|') enterKey(tab, key);
   Object.assign(tab.columns[0], { text: 'Riff', chord: 'Am', effect: 'P.S.' });
   tab.repeat = 4;
   return {
     tuning: 'dropd',
-    blocks: [line('My "song" <b> ünï 🎸'), line('Intro', 'section'), tab, line('Am  F', 'chords'), { ...line('A'), fixed: true }, line('half a li'), { ...newTab(NO_LIMIT) }],
+    blocks: [line('My "song" <b> ünï 🎸'), line('Intro', 'section'), tab, { ...line('Am  F', 'chords'), repeat: 4 }, { ...line('A'), fixed: true }, line('half a li'), { ...newTab(NO_LIMIT) }],
   };
 }
 
@@ -26,9 +26,35 @@ test('a song is the same after writing and reading', () => {
   expect(writeSession(read)).toBe(writeSession(song));
   expect(read.tuning).toBe('dropd');
   expect(read.blocks.map((block) => block.type)).toEqual(['text', 'section', 'tab', 'chords', 'text', 'text', 'tab']);
-  expect(read.blocks[2]).toMatchObject({ width: 44, repeat: 4, columns: [{ notes: ['', '', '5h7', '', '', ''], text: 'Riff', chord: 'Am', effect: 'P.S.' }, '|', { notes: ['', '', '12', '', '', ''] }, ':'] });
+  expect(read.blocks[2]).toMatchObject({ width: 44, repeat: 4, columns: [{ notes: ['', '', '5h7', '', '', ''], text: 'Riff', chord: 'Am', effect: 'P.S.' }, '|', { notes: ['', '', '12', '', '', ''] }, '|'] });
+  expect(read.blocks[3]).toMatchObject({ text: 'Am  F', repeat: 4 });
   expect(read.blocks[4]).toMatchObject({ text: 'A', fixed: true });
   expect(read.blocks[6]).toMatchObject({ width: NO_LIMIT });
+});
+
+/** What a line or a tab written by an earlier version has become. */
+const reopened = (block: object) => readSession(JSON.stringify({ app: 'guitar-notes', version: 1, tune: 'std', doc: [{ t: 'text', s: '' }, block] }))!.blocks[1];
+
+test('the repeat sign of earlier versions becomes a count or a bar line', () => {
+  const lines: [string, string, object][] = [
+    ['chords', 'Am  F  :|| x4', { type: 'chords', text: 'Am  F', repeat: 4 }],
+    ['text', 'Am  F  :||', { type: 'chords', text: 'Am  F', repeat: 2 }],
+    ['chords', 'Am :|| C ||: G', { type: 'chords', text: 'Am  || C ||  G' }],
+    ['chords', 'Am F x4', { type: 'chords', text: 'Am F x4' }],
+    ['text', 'He said :|| once', { type: 'text', text: 'He said :|| once' }],
+  ];
+  for (const [t, s, expected] of lines) expect(reopened({ t, s }), s).toEqual(expected);
+  const note = { n: ['', '', '5', '', '', ''], tx: '', ch: '', fx: '' };
+  const tab = (rep: number, ...cols: unknown[]) => reopened({ t: 'tab', w: 68, rep, cols }) as Tab;
+  expect(tab(1, note, ':')).toMatchObject({ repeat: 2, columns: [{}] });
+  expect(tab(4, note, ':')).toMatchObject({ repeat: 4, columns: [{}] });
+  expect(tab(1, note, ':', note)).toMatchObject({ repeat: 1, columns: [{}, '|', {}] });
+  expect(tab(1, ':')).toMatchObject({ repeat: 2, columns: [emptyColumn()] });
+});
+
+test('version 1.0 can read a repeated chord line, as words behind the chords', () => {
+  const { doc } = JSON.parse(writeSession(fullSong()));
+  expect(doc[3]).toEqual({ t: 'chords', s: 'Am  F  x4', rep: 4 });
 });
 
 test('files from the first version still open', () => {

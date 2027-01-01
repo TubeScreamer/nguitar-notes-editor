@@ -49,6 +49,12 @@ const writeFile = (page: Page, name: string, text: string) =>
     await out.write(content);
     await out.close();
   }, [name, text]);
+/** Answers the question about unsaved changes. Typing goes on once the page has put the cursor back. */
+async function answer(page: Page, name: string): Promise<void> {
+  const isOver = page.evaluate(() => new Promise<void>((resolve) => document.querySelector('dialog')!.addEventListener('close', () => setTimeout(resolve), { once: true })));
+  await page.getByRole('dialog').getByRole('button', { name }).click();
+  await isOver;
+}
 const toast = (editor: Editor) => editor.page.locator('#toast');
 const status = (editor: Editor) => editor.page.locator('#file');
 
@@ -120,11 +126,11 @@ test('loading over unsaved changes asks first', async ({ context }) => {
   await writeFile(editor.page, 'Other.gnotes', readFileSync('tests/sessions/v1-rough.gnotes', 'utf8'));
   await editor.newSong();
   await editor.keys('Mine');
-  const load = async (answer: string) => {
+  const load = async (choice: string) => {
     await nextFile(editor.page, 'Other.gnotes');
     await editor.choose('File', 'Load Session');
     await nextFile(editor.page, '');
-    await editor.page.getByRole('dialog').getByRole('button', { name: answer }).click();
+    await answer(editor.page, choice);
   };
   await load('Cancel');
   await expect(editor.line(0)).toHaveValue('Mine');
@@ -239,6 +245,6 @@ test('without save dialogs, saving downloads the file and loading uses the file 
   await editor.keys(' changed');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), editor.choose('File', 'Load Session')]);
   await chooser.setFiles({ name: 'Song.gnotes', mimeType: 'application/json', buffer: readFileSync(path) });
-  await page.getByRole('dialog').getByRole('button', { name: 'Replace without saving' }).click();
+  await answer(page, 'Replace without saving');
   await expect(editor.line(1)).toHaveValue('words');
 });
