@@ -190,3 +190,64 @@ test('erasing: a digit, then the column, then the empty tab itself', async ({ ed
   await editor.keys('Backspace');
   await expect(editor.line(1)).toHaveClass(/text/);
 });
+
+test('a whole tab is deleted with one click, and Undo brings it back', async ({ editor, page }) => {
+  await startTab(editor);
+  await editor.keys('5h7', '|', '9', 'Enter', 'words');
+  const bar = page.getByRole('group', { name: 'Whole tab' });
+  await expect(bar).toHaveCount(0);
+  const before = await editor.text();
+  await editor.line(1).click();
+  await expect(bar).toHaveCount(1);
+  await editor.headerButton('Repeat more').click();
+  await page.getByRole('button', { name: 'Delete the whole tab' }).click();
+  await expect(page.locator('#toast')).toContainText('Tab deleted.');
+  expect(await editor.text()).toBe('Title\nwords');
+  await editor.keys('more '); // the cursor is in the line below
+  await expect(editor.line(1)).toHaveValue('more words');
+  for (let i = 0; i < 4 && (await page.locator('.tab').count()) === 0; i++) await editor.headerButton('Undo').click();
+  expect(await editor.text()).toBe(before.replace(/^(e\|.*)$/m, '$1 *2'));
+});
+
+test('a whole tab is copied and cut with its count, its width and what stands above it', async ({ editor, page }) => {
+  await startTab(editor);
+  await editor.keys('5', 'c', 'am', 'Enter', '7');
+  await editor.headerButton('Repeat more').click();
+  await editor.tool('Narrower').click();
+  await editor.keys('Shift+ArrowLeft'); // a few selected notes make no difference
+  const tab = (await editor.text()).replace('Title\n', '');
+  expect((await editor.copied(() => page.getByRole('button', { name: 'Copy the whole tab' }).click())).text).toBe(tab);
+  await editor.keys('ControlOrMeta+v');
+  expect(await editor.text()).toBe(`Title\n${tab}\n${tab}`);
+  await expect(page.locator('#tool-row strong')).toHaveText('64');
+  await page.getByRole('button', { name: 'Cut the whole tab' }).click();
+  await expect(editor.lines).toHaveCount(2);
+  await editor.keys('Enter', 'words', 'Enter', 'ControlOrMeta+v');
+  expect(await editor.text()).toBe(`Title\n${tab}\nwords\n${tab}`);
+});
+
+test('two quick clicks on delete take out one tab, not two', async ({ editor, page }) => {
+  await startTab(editor);
+  await editor.keys('5', 'ControlOrMeta+a', 'ControlOrMeta+c', 'ControlOrMeta+v', 'ControlOrMeta+v');
+  await expect(page.locator('.tab')).toHaveCount(3);
+  await page.locator('.tab').last().click();
+  await page.getByRole('button', { name: 'Delete the whole tab' }).dblclick();
+  await expect(page.locator('.tab')).toHaveCount(2);
+});
+
+test('the bar stays in sight in the corner of a very long tab, and says what its buttons do', async ({ editor, page }) => {
+  await startTab(editor);
+  await editor.keys('5');
+  const corner = async () => {
+    const [bar, sheet] = await Promise.all([page.getByRole('group', { name: 'Whole tab' }), page.locator('#sheet')].map((part) => part.boundingBox()));
+    return sheet!.x + sheet!.width - bar!.x - bar!.width;
+  };
+  expect(await corner()).toBeLessThan(40);
+  await editor.tool('One long line').click();
+  await editor.keys('57'.repeat(45));
+  expect(await page.locator('#sheet').evaluate((sheet) => sheet.scrollLeft)).toBeGreaterThan(100);
+  expect(await corner()).toBeLessThan(40);
+  expect(await corner()).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Delete the whole tab' }).hover();
+  await expect(page.locator('#tip')).toHaveText('Delete the whole tab');
+});

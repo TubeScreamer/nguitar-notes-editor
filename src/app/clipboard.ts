@@ -61,6 +61,14 @@ export function copySelection(onlyChords = false): boolean {
   return done;
 }
 
+/** Copies a whole tab, also while only some of its notes are selected. */
+export function copyTab(index: number): boolean {
+  const clip: Clip = { kind: 'lines', blocks: [blocks()[index]] };
+  const done = request(() => put(clipItems(clip), clip));
+  toast(done ? `Whole tab copied. Go to where it should go and press ${COMMAND} V.` : 'The browser blocked copying.');
+  return done;
+}
+
 export const cutSelection = () => void (copySelection() && deleteSelected());
 
 document.addEventListener('paste', (event) => {

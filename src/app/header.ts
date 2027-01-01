@@ -7,7 +7,7 @@ import type { Tuning } from '../core/tunings';
 import { hasUnsavedChanges, session } from './autosave';
 import { copySelection, copySong, cutSelection } from './clipboard';
 import { addPart, changeKind, changeRepeat, isEmpty, type LineKind } from './commands';
-import { $, forThisKeyboard, icon } from './dom';
+import { $, forThisKeyboard, icon, sheet } from './dom';
 import { loadSession, openExample, saveSession, startNewSong } from './files';
 import { paintHelp, toggleHelp } from './help';
 import { onMenuChoice, setUpMenus } from './menus';
@@ -174,6 +174,7 @@ export function setUpHeader(): void {
   const files: Record<string, () => Promise<unknown>> = { new: startNewSong, load: loadSession, save: () => saveSession(), 'save-as': () => saveSession(true), example: openExample, update };
   onMenuChoice('#file-menu', ({ file }) => void files[file!]());
   setUpTips(header);
+  setUpTips(sheet);
   onChange(paint);
   changed();
 }
