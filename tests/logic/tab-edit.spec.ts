@@ -16,7 +16,7 @@ const select = (tab: Tab, from: [number, number], to: [number, number]) => {
 
 const digits: [keys: string, notes: string][] = [
   ['57', '5 7'], ['12', '12'], ['24', '24'], ['27', '2 7'], ['05', '0 5'], ['123', '12 3'], ['5757', '5 7 5 7'], ['1 2', '1 2'],
-  ['5h7', '5h7'], ['7b9r7', '7b9r7'], ['5h12', '5h12'], ['10/12', '10/12'], ['5x7', '5 x 7'], ['5hp7', '5p7'], ['5|7', '5 | 7'], ['57:', '5 7 :'],
+  ['5h7', '5h7'], ['7b9r7', '7b9r7'], ['5h12', '5h12'], ['10/12', '10/12'], ['5x7', '5 x 7'], ['5hp7', '5p7'], ['5|7', '5 | 7'],
 ];
 for (const [keys, notes] of digits)
   test(`typing ${keys} gives ${notes}`, () => expect(onString(typed(keys), 2)).toBe(notes));
@@ -145,16 +145,16 @@ test('with notes selected, pasting goes right after them', () => {
   expect(onString(tab, 2)).toBe('5 7 5 7 | 9');
 });
 
-test('a copied bar keeps its chord, its effect and its repeat sign', () => {
+test('a copied bar keeps its chord, its effect and its bar line', () => {
   const tab = typed('5 7|9');
   Object.assign(tab.columns[0], { chord: 'Am', effect: '~' });
-  typed(':', tab);
+  typed('|', tab);
   tab.cursor.column = 0;
   selectBar(tab);
   expect(selectedRange(tab)).toEqual({ left: 0, right: 1, top: -3, bottom: 5 });
   select(tab, [0, 0], [4, 5]);
   const other = newTab(68);
   pasteCells(other, copyCells(tab));
-  expect(onString(other, 2)).toBe('5 7 | 9 :');
+  expect(onString(other, 2)).toBe('5 7 | 9 |');
   expect(other.columns[0]).toMatchObject({ chord: 'Am', effect: '~' });
 });

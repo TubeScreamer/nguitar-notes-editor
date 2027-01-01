@@ -1,6 +1,4 @@
-import { correctChordLine } from '../core/chords';
-import { correctPart } from '../core/parts';
-import { kindOf, line, newTab, setRepeat, type Block, type Kind } from '../core/song';
+import { kindOf, line, newTab, setRepeat, tidyLine, withTimes, type Block, type Kind } from '../core/song';
 import { written } from '../core/tab';
 import { END, elementOf, focusBlock, focusColumn, render, repaint, widthForNewTab } from './sheet';
 import { blocks, changed, remember, state } from './state';
@@ -32,10 +30,13 @@ export function changeKind(index: number, kind: LineKind): void {
   }
   if (kind === 'tab' || block.type === 'tab') return insertAfter(index, newBlock(kind));
   const caret = (elementOf(index) as HTMLTextAreaElement).selectionStart;
+  if (block.repeat) block.text = withTimes(block); // only chord lines keep the count apart
+  delete block.repeat;
   block.type = kind;
   block.fixed = kind === 'text';
-  if (kind === 'chords') block.text = correctChordLine(block.text);
-  if (kind === 'section') block.text = correctPart(block.text);
+  const spaces = block.text.match(/ *$/)![0]; // typed for what comes next
+  tidyLine(state.song, index);
+  block.text = block.text.trimEnd() + spaces;
   render();
   focusBlock(index, { caret });
 }
@@ -77,7 +78,8 @@ export function changeRepeat(count: number): void {
   remember();
   setRepeat(state.song, state.active, count);
   const block = blocks()[state.active];
-  if (block.type !== 'tab') (elementOf(state.active) as HTMLTextAreaElement).value = block.text;
+  const element = elementOf(state.active);
+  if (block.type !== 'tab' && element instanceof HTMLTextAreaElement && element.value !== block.text) element.value = block.text;
   repaint(state.active);
   changed();
 }

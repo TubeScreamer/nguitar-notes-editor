@@ -1,6 +1,7 @@
 name: Release
 
-# Publishes the page, the icon and the installer when a version such as v1.2.0 is tagged.
+# Publishes the page, the icon and the installer when a version such as v1.2.0 is tagged,
+# and offers the page to the editors that are already installed.
 on:
   push:
     tags: ['v*']
@@ -23,3 +24,4 @@ jobs:
       - run: gh release create "$GITHUB_REF_NAME" dist/nguitar-notes.html dist/nguitar-notes.png install.sh --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
+      - run: bash .github/publish-page.sh "$GITHUB_REF_NAME"

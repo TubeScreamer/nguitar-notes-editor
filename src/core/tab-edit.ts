@@ -67,7 +67,7 @@ export function enterKey(tab: Tab, key: string): string | null {
   const { cursor } = tab;
   const onStrings = cursor.row >= 0;
   if (onStrings) cursor.string = cursor.row;
-  if (onStrings && (key === '|' || key === ':')) {
+  if (onStrings && key === '|') {
     if (isBlank(tab.columns[cursor.column])) tab.columns[cursor.column] = key;
     else tab.columns.splice(++cursor.column, 0, key);
     moveOn(tab);

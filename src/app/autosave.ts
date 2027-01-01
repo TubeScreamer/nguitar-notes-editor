@@ -2,6 +2,7 @@ import { parse, readSession, writeSession } from '../core/session';
 import { toast } from './dom';
 import { END, focusBlock, render } from './sheet';
 import { blocks, changed, forgetPast, onChange, remember, state } from './state';
+import { KEY } from './storage';
 
 /** The session file the song belongs to. The id ties it to the file remembered in the browser. */
 export interface SessionFile {
@@ -20,9 +21,6 @@ interface Kept {
   fretboard: boolean;
 }
 
-// All pages opened from the disk share one storage. A freshly built page that is only being tried
-// keeps its own song, away from the one in the installed editor.
-const KEY = `nguitar-notes${location.pathname.includes('/dist/') ? '-trial' : ''}`;
 const UNREADABLE_KEY = `${KEY}-unreadable`;
 
 export const session = {
@@ -44,7 +42,8 @@ function apply(kept: Kept): boolean {
   state.fretboard = kept.fretboard !== false;
   session.songId = kept.songId ?? '';
   session.file = kept.file ?? null;
-  session.saved = kept.saved ?? '';
+  const saved = readSession(kept.saved ?? '');
+  session.saved = saved ? writeSession(saved) : ''; // an earlier version may have written the same song differently
   return true;
 }
 

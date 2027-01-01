@@ -12,12 +12,12 @@ test('the example as plain text', () => {
    Riff
    Am            F
            ~~~   P.M.|
-e|-------------|--------|| x4
-B|-------------|--------||
-G|-----5h7-7b9-|-------:||
-D|-5/7---------|-7-7-7-:||
-A|-------------|-7-7-7--||
-E|-------------|-5-5-5--||
+e|-------------|-------| x4
+B|-------------|-------|
+G|-----5h7-7b9-|-------|
+D|-5/7---------|-7-7-7-|
+A|-------------|-7-7-7-|
+E|-------------|-5-5-5-|
 
 [Verse 1]
 Am          F
@@ -32,6 +32,15 @@ test('the title and parts are headings, the rest uses a fixed-width font with sp
   expect(chords?.[1]).toContain('Courier New');
   expect(chords?.[1]).toContain('font-weight:700');
   expect(html).not.toMatch(/ {2}/);
+});
+
+test('the count of a chord line is neither bold nor coloured', () => {
+  const song: Song = { ...newSong(), blocks: [line('Title'), { ...line('Am  F', 'chords'), repeat: 4 }] };
+  expect(songText(song)).toBe('Title\nAm  F  4 times');
+  const [, outer, chords, behind] = songHtml(song).match(/<p style="([^"]*)"><span style="([^"]*)">Am\u00a0\u00a0F<\/span>([^<]*)<\/p>/)!;
+  expect(chords).toContain('font-weight:700;color:#a3380f');
+  expect(outer).not.toMatch(/700|color/);
+  expect(behind).toBe('\u00a0\u00a04\u00a0times');
 });
 
 test('markup characters in words come out as text', () => {

@@ -8,8 +8,8 @@ export interface Column {
   chord: string;
   effect: string;
 }
-/** A bar line, or the repeat sign :|| */
-export type Sign = '|' | ':';
+/** A bar line. */
+export type Sign = '|';
 export type Cell = Column | Sign;
 
 export const LANES = ['text', 'chord', 'effect'] as const;
@@ -26,9 +26,6 @@ export const isSign = (cell: Cell): cell is Sign => typeof cell === 'string';
 export const hasNotes = (cell: Cell) => !isSign(cell) && cell.notes.some(Boolean);
 export const isBlank = (cell: Cell) => !isSign(cell) && !hasNotes(cell) && !cell.text && !cell.chord && !cell.effect;
 
-/** A sign as it looks on one string. The two middle strings carry the dots of the repeat sign. */
-export const signOn = (sign: Sign, string: number) => (sign === '|' ? '|' : string === 2 || string === 3 ? ':||' : '-||');
-
 /** The columns without the empty ones at the end. */
 export function written(tab: Tab): Cell[] {
   let end = tab.columns.length;
@@ -36,15 +33,11 @@ export function written(tab: Tab): Cell[] {
   return tab.columns.slice(0, end);
 }
 
-export const endsWithSign = (tab: Tab) => written(tab).at(-1) === ':';
-/** The columns to print: a repeat sign at the end is drawn as the end of the tab. */
-export const printed = (tab: Tab) => (endsWithSign(tab) ? written(tab).slice(0, -1) : written(tab));
-export const endOn = (tab: Tab, string: number) => signOn(tab.repeat > 1 || endsWithSign(tab) ? ':' : '|', string);
 export const countLabel = (tab: Tab) => (tab.repeat > 1 ? ` x${tab.repeat}` : '');
 
 /** Characters a row may use for columns, so that the end of the tab and its count still fit. */
 export function room(tab: Tab): number {
-  return tab.width === NO_LIMIT ? Infinity : tab.width - endOn(tab, 0).length - countLabel(tab).length;
+  return tab.width === NO_LIMIT ? Infinity : tab.width - 1 - countLabel(tab).length;
 }
 
 export interface RowItem {
@@ -57,7 +50,7 @@ export interface Row {
   length: number;
 }
 
-export const noteWidth = (cell: Cell) => (isSign(cell) ? signOn(cell, 0).length : Math.max(1, ...cell.notes.map((note) => note.length)));
+export const noteWidth = (cell: Cell) => (isSign(cell) ? cell.length : Math.max(1, ...cell.notes.map((note) => note.length)));
 const sameLastingEffect = (a: Cell | undefined, b: Column) => !!a && !isSign(a) && a.effect === b.effect && LASTING.has(b.effect);
 
 /** Places columns on rows. A column is widened when a name above it needs the room, so nothing overlaps. */
@@ -133,7 +126,7 @@ export interface TextRow {
 
 /** The tab as plain lines of text, ready to print. */
 export function tabText(tab: Tab, tuning: Tuning): TextRow[] {
-  const cells = printed(tab);
+  const cells = written(tab);
   const rows = layout(cells, room(tab), tuning);
   return rows.flatMap((row, r): TextRow[] => {
     const isLast = r === rows.length - 1;
@@ -141,10 +134,9 @@ export function tabText(tab: Tab, tuning: Tuning): TextRow[] {
     const strings = stringNames(tuning).map((name, string) => {
       const notes = row.items.map(({ index, width }) => {
         const cell = cells[index];
-        return (isSign(cell) ? signOn(cell, string) : cell.notes[string]).padEnd(width, '-');
+        return (isSign(cell) ? cell : cell.notes[string]).padEnd(width, '-');
       });
-      const end = isLast ? endOn(tab, string) + (string === 0 ? countLabel(tab) : '') : '|';
-      return { lane: 'string' as const, text: `${name}|-${notes.join('')}${end}` };
+      return { lane: 'string' as const, text: `${name}|-${notes.join('')}|${isLast && string === 0 ? countLabel(tab) : ''}` };
     });
     return [...(r ? [{ lane: 'gap' as const, text: '' }] : []), ...lanes, ...strings];
   });

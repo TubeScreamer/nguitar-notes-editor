@@ -42,8 +42,8 @@
       <button class="button" data-kind="tab"><svg class="icon" aria-hidden="true"><use href="#icon-tab"/></svg>Tab</button>
       <button class="button" id="part-button" popovertarget="part-menu"><svg class="icon" aria-hidden="true"><use href="#icon-part"/></svg>Part<svg class="icon small" aria-hidden="true"><use href="#icon-chevron"/></svg></button>
     </div>
-    <span class="divider"></span>
     <div class="stepper" id="repeat" role="group" aria-label="Repeat">
+      <i class="divider"></i>
       <span>Repeat</span>
       <button class="button" data-repeat="-1" aria-label="Repeat less"><svg class="icon" aria-hidden="true"><use href="#icon-minus"/></svg></button>
       <output id="repeat-count">x1</output>
@@ -70,6 +70,8 @@
     <button role="menuitem" data-file="save-as">Save Session As<span>Ctrl/Cmd Shift S</span></button>
     <hr>
     <button role="menuitem" data-file="example">Open the example</button>
+    <hr>
+    <button role="menuitem" data-file="update">Update to the latest version<span id="version"></span></button>
   </div>
   <div class="menu" id="part-menu" popover role="menu"></div>
 </header>
@@ -93,6 +95,6 @@
 <input type="file" id="pick" accept=".gnotes" hidden>
 <div id="toast" role="status"></div>
 <div id="tip" hidden></div>
-<script type="module" src="/src/app/main.ts"></script>
+<script type="module" src="/src/app/start.ts"></script>
 </body>
 </html>

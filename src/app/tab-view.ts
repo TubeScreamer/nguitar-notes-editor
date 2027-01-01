@@ -1,6 +1,6 @@
 import { escapeHtml as esc } from '../core/output';
 import { MAX_WIDTH, MIN_WIDTH } from '../core/session';
-import { LANES, DOC_WIDTH, NO_LIMIT, countLabel, endOn, endsWithSign, isBlank, isSign, laneText, layout, noteWidth, printed, room, signOn, type Cell, type Row } from '../core/tab';
+import { LANES, DOC_WIDTH, NO_LIMIT, countLabel, isBlank, isSign, laneText, layout, noteWidth, room, written, type Cell, type Row } from '../core/tab';
 import { FIRST_ROW, LAST_ROW, cutCells, deleteHere, enterKey, eraseBack, goAbove, goBackDown, goTo, insertColumn, keepOpenEnd, leaveGap, moveOn, pressFret, readAt, selectBar, selectedRange, tidyChord, toggleEffect } from '../core/tab-edit';
 import { stringNames } from '../core/tunings';
 import { line, type Place, type Tab } from '../core/song';
@@ -48,7 +48,7 @@ export function paintTab(index: number): void {
   const active = index === activeIndex();
   keepOpenEnd(tab);
   tab.cursor.column = Math.min(tab.cursor.column, tab.columns.length - 1);
-  const cells = open ? tab.columns : printed(tab);
+  const cells = open ? tab.columns : written(tab);
   const rows = layout(cells, room(tab), state.song.tuning);
   const width = tab.width || Math.max(fittingWidth(), ...rows.map((row) => row.length + 13));
   const html = rows.map((row, r) => rowHtml(tab, cells, row, { open, active, width, last: r === rows.length - 1 })).join('');
@@ -86,18 +86,16 @@ function rowHtml(tab: Tab, cells: Cell[], row: Row, { open, active, width, last 
     return `<span class="lane ${lane}" data-row="${r}" data-end="${end}">${open ? `<span class="lane-name">${LANE_NAMES[lane]}</span>` : ''}${' '.repeat(start)}${parts.join('')}${esc(text.slice(row.length))}</span>`;
   });
 
-  const signInPlace = open && endsWithSign(tab); // while editing, the sign stays where it was typed
   const strings = names.map((name, r) => {
     const parts = row.items.map(({ index, width: room }) => {
       const cell = cells[index];
-      const note = isSign(cell) ? signOn(cell, r) : cell.notes[r];
+      const note = isSign(cell) ? cell : cell.notes[r];
       const own = noteWidth(cell);
       return `<span class="cell ${note ? 'note' : 'dash'}${look(index, r)}" ${at(index, r)}>${note.padEnd(own, '-')}</span><span class="dash${selected(index, r) ? ' selected' : ''}" ${at(index, r)}>${'-'.repeat(room - own)}</span>`;
     });
-    const ending = last && !signInPlace ? endOn(tab, r) : '|';
-    const fill = last && !open && endsWithSign(tab) ? 0 : Math.max(0, width - ending.length - row.length);
+    const fill = Math.max(0, width - 1 - row.length);
     const first = row.items.length ? ` ${at(row.items[0].index, r)}` : '';
-    return `<span class="string" data-row="${r}" data-end="${end}"><span class="string-name">${name}|</span><span class="dash"${first}>-</span>${parts.join('')}<span class="fill">${'-'.repeat(fill)}</span>${ending}${last && r === 0 && countLabel(tab) ? `<span class="count">${countLabel(tab)}</span>` : ''}</span>`;
+    return `<span class="string" data-row="${r}" data-end="${end}"><span class="string-name">${name}|</span><span class="dash"${first}>-</span>${parts.join('')}<span class="fill">${'-'.repeat(fill)}</span>|${last && r === 0 && countLabel(tab) ? `<span class="count">${countLabel(tab)}</span>` : ''}</span>`;
   });
   const handle = open ? `<div class="width-handle" title="Drag to change the width" style="left:${width * charWidth}px"></div>` : '';
   return `<div class="row">${lanes.join('')}${strings.join('')}${handle}</div>`;
@@ -337,7 +335,7 @@ function useKey(event: KeyboardEvent, index: number): boolean {
   } else if (key === '-') {
     remember();
     moveOn(tab);
-  } else if (/[\dhpbr/\\x|:]/.test(key)) {
+  } else if (/[\dhpbr/\\x|]/.test(key)) {
     remember();
     enter(tab, key);
   } else return false;

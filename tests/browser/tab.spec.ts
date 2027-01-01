@@ -45,17 +45,18 @@ test('the buttons work on the note under the cursor, and typing goes on after th
   await expect(editor.line(1).locator('.effect')).toContainText('P.S.');
   await expect(editor.tool('Pitch shift')).toHaveAttribute('aria-pressed', 'true');
   await editor.keys('End');
-  await editor.tool('Repeat sign').click();
-  expect(await notes(editor)).toBe('G|-5h7-9-:||');
+  await editor.tool('Bar line').click();
+  expect(await notes(editor)).toBe('G|-5h7-9-|');
 });
 
-test('the count ends the tab with the sign', async ({ editor }) => {
+test('the count stands behind the tab, and there is no repeat sign', async ({ editor, page }) => {
   await startTab(editor);
-  await editor.keys('57');
+  await editor.keys('57:');
+  await expect(page.locator('header')).not.toContainText(':||');
   for (let i = 0; i < 3; i++) await editor.headerButton('Repeat more').click();
   const text = await editor.text();
-  expect(text).toContain('e|------|| x4');
-  expect(text).toContain('G|-5-7-:||');
+  expect(text).toContain('e|-----| x4');
+  expect(text).toContain('G|-5-7-|');
 });
 
 test('the fretboard shows the note and adds notes', async ({ editor }) => {

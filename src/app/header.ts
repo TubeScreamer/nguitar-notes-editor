@@ -6,16 +6,18 @@ import { NO_LIMIT, isSign } from '../core/tab';
 import type { Tuning } from '../core/tunings';
 import { hasUnsavedChanges, session } from './autosave';
 import { copySelection, copySong, cutSelection } from './clipboard';
-import { addPart, changeKind, changeRepeat, type LineKind } from './commands';
+import { addPart, changeKind, changeRepeat, isEmpty, type LineKind } from './commands';
 import { $, forThisKeyboard, icon } from './dom';
 import { loadSession, openExample, saveSession, startNewSong } from './files';
 import { paintHelp, toggleHelp } from './help';
 import { onMenuChoice, setUpMenus } from './menus';
+import { VERSION } from './newer-page';
 import { deleteSelected, selectedIndexes } from './selection';
 import { END, elementOf, focusBlock, redo, render, undo } from './sheet';
 import { activeTab, blocks, canRedo, canUndo, changed, onChange, remember, state } from './state';
 import { useTabButton } from './tab-view';
 import { setUpTips } from './tips';
+import { update } from './update';
 
 const header = $('header');
 const lineRow = $('#line-row');
@@ -58,11 +60,13 @@ function paintLineRow(): void {
     press(button, !selecting && (button.dataset.kind ?? 'section') === kind);
   }
   const repeats = !selecting && kind !== 'title' && kind !== 'text';
-  const count = repeats ? repeatOf(state.song, state.active) : 1;
-  $('#repeat').classList.toggle('off', !repeats);
-  $('#repeat-count').textContent = `x${count}`;
-  lessRepeat.disabled = !repeats || count < 2;
-  moreRepeat.disabled = !repeats;
+  $('#repeat').hidden = !repeats;
+  if (repeats) {
+    const count = repeatOf(state.song, state.active);
+    $('#repeat-count').textContent = `x${count}`;
+    lessRepeat.disabled = count < 2;
+    moreRepeat.disabled = kind === 'chords' && isEmpty(blocks()[state.active]);
+  }
   $<HTMLSelectElement>('#tuning').value = state.song.tuning;
 }
 
@@ -79,7 +83,7 @@ function toolsForNow(): string {
   return tab ? tabTools(tab) : `<span class="hint">${hintForLine()}</span>`;
 }
 
-const TECHNIQUES = [['h', 'Hammer-on'], ['p', 'Pull-off'], ['/', 'Slide up'], ['\\', 'Slide down'], ['b', 'Bend'], ['r', 'Release'], ['x', 'Muted'], ['|', 'Bar line'], [':', 'Repeat sign']] as const;
+const TECHNIQUES = [['h', 'Hammer-on'], ['p', 'Pull-off'], ['/', 'Slide up'], ['\\', 'Slide down'], ['b', 'Bend'], ['r', 'Release'], ['x', 'Muted'], ['|', 'Bar line']] as const;
 const EFFECTS = [['~', 'Vibrato'], ['P.M.', 'Palm mute'], ['A.H.', 'Artificial harmonic'], ['N.H.', 'Natural harmonic'], ['P.S.', 'Pitch shift'], ['T', 'Tap'], ['let ring', 'Let ring']] as const;
 
 /** The header row for the tab the cursor is in. */
@@ -89,7 +93,7 @@ function tabTools(tab: Tab): string {
   const noLimit = tab.width === NO_LIMIT;
   const button = (content: string, name: string, data: string, pressed?: boolean) =>
     `<button class="key" tabindex="-1" ${data} aria-label="${name}" data-tip="${name}"${pressed === undefined ? '' : ` aria-pressed="${pressed}"`}>${content}</button>`;
-  const techniques = TECHNIQUES.map(([key, name]) => button(key === ':' ? ':||' : key, name, `data-key="${esc(key)}" data-tip-key="${esc(key)}"`));
+  const techniques = TECHNIQUES.map(([key, name]) => button(key, name, `data-key="${esc(key)}" data-tip-key="${esc(key)}"`));
   const effects = EFFECTS.map(([value, name]) => button(value, name, `data-effect="${value}"`, effect === value));
   const wide = (name: string, symbol: string, data: string, pressed: boolean) =>
     `<button class="button square" tabindex="-1" ${data} aria-pressed="${pressed}" aria-label="${name}" data-tip="${name}">${icon(symbol)}<span class="when-wide">${name}</span></button>`;
@@ -163,9 +167,10 @@ export function setUpHeader(): void {
   $('#help-button').addEventListener('click', toggleHelp);
 
   $('#part-menu').innerHTML = `${PARTS.map((part) => `<button role="menuitem" data-part="${part}">${part}</button>`).join('')}<hr><button role="menuitem" data-part="">Another name</button>`;
+  $('#version').textContent = VERSION;
   setUpMenus();
   onMenuChoice('#part-menu', ({ part }) => (part ? addPart(part) : changeKind(state.active, 'section')));
-  const files: Record<string, () => Promise<unknown>> = { new: startNewSong, load: loadSession, save: () => saveSession(), 'save-as': () => saveSession(true), example: openExample };
+  const files: Record<string, () => Promise<unknown>> = { new: startNewSong, load: loadSession, save: () => saveSession(), 'save-as': () => saveSession(true), example: openExample, update };
   onMenuChoice('#file-menu', ({ file }) => void files[file!]());
   setUpTips(header);
   onChange(paint);
