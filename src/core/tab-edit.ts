@@ -207,8 +207,10 @@ function rowShift(from: CopiedCells, to: Place): number {
   return Math.max(highest - from.top, Math.min(lowest - from.bottom, to.row - from.top));
 }
 
-/** Pastes at the cursor. When something is already there, it makes room first. */
+/** Pastes at the cursor, or right after the selected notes. When something is already there, it makes room first. */
 export function pasteCells(tab: Tab, copied: CopiedCells): void {
+  const selected = selectedRange(tab);
+  if (selected) tab.cursor = { column: selected.right + 1, row: selected.top, fresh: true };
   const start = tab.cursor.column;
   const shift = rowShift(copied, tab.cursor);
   const taken = copied.cells.some((cell, i) => {

@@ -102,6 +102,13 @@ test('copied strings can be pasted lower, and pasting over notes makes room firs
   expect(onString(tab, 2)).toBe('5 7 5 7');
 });
 
+test('with notes selected, pasting goes right after them', () => {
+  const tab = typed('5 7|9');
+  select(tab, [0, 0], [1, 5]);
+  pasteCells(tab, copyCells(tab));
+  expect(onString(tab, 2)).toBe('5 7 5 7 | 9');
+});
+
 test('a copied bar keeps its chord, its effect and its repeat sign', () => {
   const tab = typed('5 7|9');
   Object.assign(tab.columns[0], { chord: 'Am', effect: '~' });

@@ -64,12 +64,11 @@ export function kindOf(song: Song, index: number): Kind {
 export function tidyLine(song: Song, index: number): void {
   const block = song.blocks[index];
   if (!block || block.type === 'tab') return;
-  block.text = block.text.trimEnd();
   const kind = kindOf(song, index);
-  if (kind === 'chords') block.text = correctChordLine(block.text);
+  if (kind === 'chords') block.text = correctChordLine(block.text.trimEnd());
   else if (kind === 'section') block.text = correctPart(block.text);
   else if (kind === 'text' && !block.fixed && block.text.trim().length > 1) {
-    const corrected = correctChordLine(block.text); // "am f" is only a chord line once corrected
+    const corrected = correctChordLine(block.text.trimEnd()); // "am f" is only a chord line once corrected
     if (isChordLine(corrected)) block.text = corrected;
   }
 }
