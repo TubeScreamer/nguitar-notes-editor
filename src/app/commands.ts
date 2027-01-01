@@ -85,6 +85,17 @@ export function changeRepeat(count: number): void {
   changed();
 }
 
+/** Takes out a whole tab. The cursor goes to the line below it, or else to the one above. */
+export function deleteTab(index: number): void {
+  remember();
+  blocks().splice(index, 1, ...(index === 0 ? [line()] : [])); // a song always has its title line
+  const below = blocks()[index];
+  const isLineBelow = !!below && below.type !== 'tab';
+  state.active = isLineBelow ? index : Math.max(0, index - 1);
+  render();
+  focusBlock(state.active, { caret: isLineBelow ? 0 : END });
+}
+
 /** Goes on below a tab: to the empty line there, or to a new one. */
 export function leaveTab(index: number): void {
   const next = blocks()[index + 1];

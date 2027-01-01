@@ -136,6 +136,7 @@ No tool the owner tried covered both halves.
 - R47. If the browser cannot keep the song, the header says so and points to saving to a file.
 - R48. The File menu shows the version and updates to the latest one without a terminal, keeping the open song. An update that fails or does not start leaves the editor as it was. Nothing is downloaded unless the owner asks.
 - R49. Enter on a chord line starts another chord line. It becomes text, as typed, once its first word shows that it holds no chords. An empty chord line shows no suggestion.
+- R50. The tab the cursor is in has a small bar in its top right corner that copies, cuts or deletes the whole tab with the mouse. Undo brings a deleted tab back.
 
 ### Key Flows
 

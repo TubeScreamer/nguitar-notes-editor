@@ -4,8 +4,9 @@ import { LANES, DOC_WIDTH, NO_LIMIT, countLabel, isBlank, isSign, laneText, layo
 import { FIRST_ROW, LAST_ROW, cutCells, deleteHere, enterKey, eraseBack, goAbove, goBackDown, goTo, insertColumn, keepOpenEnd, leaveGap, moveOn, pressFret, readAt, selectBar, selectedRange, tidyChord, toggleEffect } from '../core/tab-edit';
 import { stringNames } from '../core/tunings';
 import { line, type Place, type Tab } from '../core/song';
-import { isEmpty, leaveTab, nextKind } from './commands';
-import { $, charWidth, hasCommand, latinKey, sheet, toast } from './dom';
+import { copyTab } from './clipboard';
+import { deleteTab, isEmpty, leaveTab, nextKind } from './commands';
+import { $, COMMAND, charWidth, hasCommand, icon, latinKey, sheet, toast } from './dom';
 import { fretboardHtml } from './fretboard';
 import { selectLines, startTabDrag } from './selection';
 import { END, activate, elementOf, fittingWidth, focusBlock, render } from './sheet';
@@ -56,8 +57,24 @@ export function paintTab(index: number): void {
   element.className = `tab${open ? ' open' : ''}`;
   element.style.minWidth = open ? `${width * charWidth + (tab.repeat > 1 ? 62 : 28)}px` : '';
   sheet.style.setProperty('--visible', `${sheet.clientWidth - 96}px`);
-  element.innerHTML = `<div class="rows">${html}</div>${open ? underTab(tab, tooWide) : ''}`;
+  element.innerHTML = `${open ? BLOCK_BAR : ''}<div class="rows">${html}</div>${open ? underTab(tab, tooWide) : ''}`;
 }
+
+/** What can be done with the whole tab, in its top right corner. */
+const BLOCK_ACTIONS: Record<string, { name: string; act: (index: number) => void }> = {
+  copy: { name: 'Copy the whole tab', act: (index) => void copyTab(index) },
+  cut: { name: 'Cut the whole tab', act: (index) => void (copyTab(index) && deleteTab(index)) },
+  delete: {
+    name: 'Delete the whole tab',
+    act: (index) => {
+      deleteTab(index);
+      toast(`Tab deleted. ${COMMAND} Z brings it back.`);
+    },
+  },
+};
+const BLOCK_BAR = `<div class="block-bar"><div role="group" aria-label="Whole tab">${Object.entries(BLOCK_ACTIONS)
+  .map(([action, { name }]) => `<button class="button square" tabindex="-1" data-block="${action}" aria-label="${name}" data-tip="${name}">${icon(action)}</button>`)
+  .join('')}</div></div>`;
 
 interface RowLook {
   open: boolean;
@@ -212,13 +229,17 @@ function onMouseDown(event: MouseEvent, index: number): void {
   if (!isSecondClick) startTabDrag(index, place);
 }
 
-/** Buttons that work on the tab the cursor is in: techniques, effects, width and fretboard. */
+/** Buttons that work on the tab the cursor is in: techniques, effects, width, fretboard and the whole block. */
 export function useTabButton(event: MouseEvent): void {
   const index = state.active;
   const button = (event.target as Element).closest<HTMLElement>('button');
   if (!button || blocks()[index]?.type !== 'tab' || state.selection) return;
   const tab = tabAt(index);
-  const { key, effect, width, fret, string, stack, neck } = button.dataset;
+  const { key, effect, width, fret, string, stack, neck, block } = button.dataset;
+  if (block) {
+    if (event.detail < 2) BLOCK_ACTIONS[block].act(index); // the second click of two could hit the next tab
+    return;
+  }
   if (width !== undefined) {
     remember();
     const now = tab.width || fittingWidth();

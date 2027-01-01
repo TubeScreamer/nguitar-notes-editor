@@ -24,6 +24,7 @@ const NOW: Record<Topic, Section> = {
   section: { title: 'Keys in a part heading', keys: [['chorus 2', 'Becomes Chorus 2'], ['*2', 'Play the part 2 times, or use Repeat'], ['Enter', 'Next line']] },
   tab: {
     title: 'Keys in a tab',
+    note: 'The buttons in the top right corner of the tab copy, cut or delete all of it.',
     keys: [
       ['0-9', 'Frets. 5 then 7 gives two notes, 1 then 2 gives fret 12'], ['↑ ↓', 'Change string'], ['Space', 'Next note'], ['Tab', 'Leave a gap'], ['5h7 7b9 5/7', 'Type it in one go'],
       ['c t e', 'Write a chord, text or effect above this note, then Enter for the next note'], ['~', 'Vibrato above the note'], ['Repeat +', 'How many times to play the tab, such as *4'], ['i', 'Insert a gap here'], ['Enter', 'Leave the tab'],
