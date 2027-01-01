@@ -55,7 +55,7 @@ test('the count stands behind the tab, and there is no repeat sign', async ({ ed
   await expect(page.locator('header')).not.toContainText(':||');
   for (let i = 0; i < 3; i++) await editor.headerButton('Repeat more').click();
   const text = await editor.text();
-  expect(text).toContain('e|-----| x4');
+  expect(text).toContain('e|-----| *4');
   expect(text).toContain('G|-5-7-|');
 });
 

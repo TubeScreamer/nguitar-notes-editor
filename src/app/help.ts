@@ -19,14 +19,14 @@ const NOW: Record<Topic, Section> = {
   chords: {
     title: 'Keys in chords',
     note: 'Type any way you like, such as am, d#, GSUS2 or x3555x. It is corrected for you.',
-    keys: [['Tab', 'Jump ahead to the next chord'], ['Space', 'Move one step'], ['↓', 'Back to the words'], ['Repeat +', 'How many times to play the line, such as 4 times']],
+    keys: [['Tab', 'Jump ahead to the next chord'], ['Space', 'Move one step'], ['↓', 'Back to the words'], ['Enter', 'Next chord line. Type words there and it becomes text'], ['*4', 'Play the line 4 times, or use Repeat']],
   },
-  section: { title: 'Keys in a part heading', keys: [['chorus 2', 'Becomes Chorus 2'], ['x2', 'Repeat the part'], ['Enter', 'Next line']] },
+  section: { title: 'Keys in a part heading', keys: [['chorus 2', 'Becomes Chorus 2'], ['*2', 'Play the part 2 times, or use Repeat'], ['Enter', 'Next line']] },
   tab: {
     title: 'Keys in a tab',
     keys: [
       ['0-9', 'Frets. 5 then 7 gives two notes, 1 then 2 gives fret 12'], ['↑ ↓', 'Change string'], ['Space', 'Next note'], ['Tab', 'Leave a gap'], ['5h7 7b9 5/7', 'Type it in one go'],
-      ['c t e', 'Write a chord, text or effect above this note, then Enter for the next note'], ['~', 'Vibrato above the note'], ['Repeat +', 'How many times to play the tab, such as x4'], ['i', 'Insert a gap here'], ['Enter', 'Leave the tab'],
+      ['c t e', 'Write a chord, text or effect above this note, then Enter for the next note'], ['~', 'Vibrato above the note'], ['Repeat +', 'How many times to play the tab, such as *4'], ['i', 'Insert a gap here'], ['Enter', 'Leave the tab'],
     ],
   },
   selection: { title: 'Selected', keys: [['Ctrl/Cmd C', 'Copy'], ['Ctrl/Cmd X', 'Cut'], ['Backspace', 'Delete'], ['Shift ↑ ↓', 'Select more lines'], ['Esc', 'Cancel']] },

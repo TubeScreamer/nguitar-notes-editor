@@ -63,7 +63,7 @@ function paintLineRow(): void {
   $('#repeat').hidden = !repeats;
   if (repeats) {
     const count = repeatOf(state.song, state.active);
-    $('#repeat-count').textContent = `x${count}`;
+    $('#repeat-count').textContent = `*${count}`;
     lessRepeat.disabled = count < 2;
     moreRepeat.disabled = kind === 'chords' && isEmpty(blocks()[state.active]);
   }
@@ -111,8 +111,9 @@ function hintForLine(): string {
   if (block.type === 'tab') return '';
   const kind = kindOf(state.song, state.active);
   if (kind === 'title') return `Song title. Press ${key('Enter')} to start the song`;
+  if (!block.text.trim() && kind === 'chords') return `Type the chords. ${key('Tab')} turns this line into a tab`;
   if (!block.text.trim()) return `Press ${key('Tab')} to change the line type`;
-  if (kind === 'section') return 'Add a number, or x2 to repeat the part';
+  if (kind === 'section') return 'Add a number, or *2 to repeat the part';
   if (kind === 'text') return `${key('Tab')} adds space, ${key('Alt ↑')} puts a chord above this word`;
   const wrong = wrongChords(block.text);
   return wrong.length ? `<span class="problem">Not a chord name: ${esc(wrong.join(', '))}</span>` : `${key('Tab')} jumps ahead to the next chord`;

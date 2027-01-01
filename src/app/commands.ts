@@ -20,6 +20,7 @@ export function insertAfter(index: number, ...added: Block[]): void {
 
 export function changeKind(index: number, kind: LineKind): void {
   const block = blocks()[index];
+  if (block.type !== 'tab') delete block.follows; // the owner has decided
   if (kind === kindOf(state.song, index)) return focusBlock(index, { caret: END });
   remember();
   if (index === 0) return insertAfter(0, newBlock(kind));

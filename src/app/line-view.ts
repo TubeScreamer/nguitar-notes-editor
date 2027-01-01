@@ -1,5 +1,5 @@
 import { correctWhileTyping, jumpAhead, keepChordsInPlace, notChords } from '../core/chords';
-import { kindOf, line, newTab, tidyLine, timesLabel, withTimes, type Kind, type Line } from '../core/song';
+import { decideFollowing, kindOf, line, newTab, tidyLine, timesLabel, withTimes, type Kind, type Line } from '../core/song';
 import { escapeHtml } from '../core/output';
 import { chordAbove, insertAfter, nextKind } from './commands';
 import { hasCommand } from './dom';
@@ -9,8 +9,7 @@ import { blocks, changed, remember, state } from './state';
 
 const PLACEHOLDERS: Partial<Record<Kind, string>> = {
   text: 'Type here, or press Tab to change the line type',
-  chords: 'am  d#  gsus2  x3555x',
-  section: 'Verse, Chorus 2, Bridge x2',
+  section: 'Verse, Chorus 2, Bridge *2',
 };
 
 const lineAt = (index: number) => blocks()[index] as Line;
@@ -19,7 +18,7 @@ const caretIn = (element: HTMLTextAreaElement, at: number) => element.setSelecti
 export function paintLine(element: HTMLTextAreaElement, index: number): void {
   const kind = kindOf(state.song, index);
   element.className = `line ${kind}`;
-  element.placeholder = kind === 'title' ? 'Song title' : document.activeElement === element ? PLACEHOLDERS[kind]! : '';
+  element.placeholder = kind === 'title' ? 'Song title' : document.activeElement === element ? (PLACEHOLDERS[kind] ?? '') : '';
   element.style.height = 'auto';
   const times = paintTimes(element, kind === 'chords' ? timesLabel(lineAt(index)) : '');
   const height = Math.max(element.scrollHeight, times?.offsetHeight ?? 0);
@@ -81,9 +80,12 @@ function onInput(event: InputEvent, element: HTMLTextAreaElement, index: number)
   let text = element.value;
   if (wereChords || editingChords) text = keepChordsInPlace(before, text, caret);
   // "A" may be the first word of a lyric, so the next word keeps its small letter for now
-  if (wereChords && before.trim() !== 'A') text = correctWhileTyping(text, caret);
+  const followed = edited.follows;
+  decideFollowing(edited, text, true);
+  const mayBeWords = followed && (edited.follows || edited.type === 'text');
+  if (wereChords && !mayBeWords && before.trim() !== 'A') text = correctWhileTyping(text, caret);
   setText(element, index, text, caret);
-  editingChords = kindOf(state.song, index) === 'chords' || ((wereChords || editingChords) && notChords(text).length === 1);
+  editingChords = kindOf(state.song, index) === 'chords' || (!mayBeWords && (wereChords || editingChords) && notChords(text).length === 1);
 }
 
 function setText(element: HTMLTextAreaElement, index: number, text: string, caret: number): void {
@@ -139,6 +141,7 @@ function onTabKey(element: HTMLTextAreaElement, index: number, back: boolean): v
   if (index > 0 && !text.trim()) return nextKind(index, back);
   if (back) return;
   remember();
+  decideFollowing(lineAt(index), text);
   const { selectionStart: start, selectionEnd: end } = element;
   const moved = kindOf(state.song, index) === 'chords' ? jumpAhead(text, start, end) : { text: `${text.slice(0, start)}    ${text.slice(end)}`, caret: start + 4 };
   setText(element, index, moved.text, moved.caret);
@@ -161,10 +164,12 @@ function onEnter(element: HTMLTextAreaElement, index: number): void {
   const rest = line(text.slice(element.selectionEnd));
   here.text = text.slice(0, element.selectionStart);
   if (here.repeat && rest.text.trim()) { // the count stands at the end, so it goes along
-    Object.assign(rest, { type: 'chords', repeat: here.repeat });
+    rest.repeat = here.repeat;
     delete here.repeat;
   }
   tidyLine(state.song, index);
+  if (kindOf(state.song, index) === 'chords') Object.assign(rest, { type: 'chords' }, !rest.text.trim() && { follows: true });
+  if (here.follows) blocks()[index] = line(); // nothing was written here
   insertAfter(index, rest);
 }
 
@@ -173,7 +178,7 @@ function joinWithPrevious(index: number): void {
   const previous = blocks()[index - 1];
   const isEmpty = !here.text.trim();
   remember();
-  if (here.type !== 'text' && isEmpty) {
+  if (here.type !== 'text' && !here.follows && isEmpty) {
     blocks()[index] = line();
     render();
     return focusBlock(index);

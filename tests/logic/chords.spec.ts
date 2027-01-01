@@ -20,8 +20,8 @@ for (const word of ['bad', 'add', 'face', 'dad', 'edge', 'hello', '3555', 'big']
   });
 
 test('bar lines and counts are allowed between chords but are no chord line alone', () => {
-  for (const line of ['Am F x4', '| Am | F |', 'Am % F', 'C  || G']) expect(isChordLine(line), line).toBe(true);
-  for (const line of ['| x4', '| |', '', 'Am F :||']) expect(isChordLine(line), line).toBe(false);
+  for (const line of ['Am F x4', 'Am F *4', '| Am | F |', 'Am % F', 'C  || G']) expect(isChordLine(line), line).toBe(true);
+  for (const line of ['| *4', '| |', '', 'Am F :||']) expect(isChordLine(line), line).toBe(false);
 });
 
 test('correcting a line keeps later chords in their columns when there is room', () => {
@@ -56,7 +56,7 @@ test('the Tab key jumps ahead and does not push later chords away when there is 
 });
 
 test('part names become headings', () => {
-  const headings = { 'verse 2': 'Verse 2', 'pre chorus': 'Pre-Chorus', 'CHORUS x2': 'Chorus x2', 'solo:': 'Solo', 'intro  X 4': 'Intro x4' };
+  const headings = { 'verse 2': 'Verse 2', 'pre chorus': 'Pre-Chorus', 'CHORUS x2': 'Chorus *2', 'chorus 3 *2': 'Chorus 3 *2', 'solo:': 'Solo', 'intro  X 4': 'Intro *4' };
   for (const [typed, heading] of Object.entries(headings)) {
     expect(isPart(typed), typed).toBe(true);
     expect(correctPart(typed)).toBe(heading);

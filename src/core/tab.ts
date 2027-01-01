@@ -33,7 +33,7 @@ export function written(tab: Tab): Cell[] {
   return tab.columns.slice(0, end);
 }
 
-export const countLabel = (tab: Tab) => (tab.repeat > 1 ? ` x${tab.repeat}` : '');
+export const countLabel = (tab: Tab) => (tab.repeat > 1 ? ` *${tab.repeat}` : '');
 
 /** Characters a row may use for columns, so that the end of the tab and its count still fit. */
 export function room(tab: Tab): number {

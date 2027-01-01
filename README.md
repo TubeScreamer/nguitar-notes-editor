@@ -7,7 +7,7 @@ An offline editor for guitar notes. Write lyrics, chords and tabs with a guitar 
    Riff
    Am            F
            ~~~   P.M.|
-e|-------------|-------| x4
+e|-------------|-------| *4
 B|-------------|-------|
 G|-----5h7-7b9-|-------|
 D|-5/7---------|-7-7-7-|
@@ -15,7 +15,7 @@ A|-------------|-7-7-7-|
 E|-------------|-5-5-5-|
 
 [Verse 1]
-Am  F  C  G  4 times
+Am  F  C  G  *4
 ```
 
 ## Install on a Mac
