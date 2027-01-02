@@ -27,6 +27,35 @@ export function correctChord(word: string): string {
   return NAME.test(chord) ? chord : word;
 }
 
+const SHARP_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const FLAT_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+const ROOT = /(^|\/)([A-G])([#b]?)/g;
+
+/** Whether new names should be written with flats: only where the chords have flats and no sharps. */
+export function prefersFlats(chords: string[]): boolean {
+  const signs = chords.filter((chord) => NAME.test(chord)).flatMap((chord) => [...chord.matchAll(ROOT)].map((root) => root[3]));
+  return signs.includes('b') && !signs.includes('#');
+}
+
+/** The frets a fingering uses. A chord name has none. */
+export function shapeFrets(word: string): number[] {
+  if (!SHAPE.test(word)) return [];
+  return (word.includes('-') ? word.split('-') : [...word]).filter((fret) => /\d/.test(fret)).map(Number);
+}
+
+/** A chord some half steps higher, or lower when negative. Anything else stays as it is. */
+export function transposeChord(word: string, steps: number, flats: boolean): string {
+  if (SHAPE.test(word)) {
+    const frets = (word.includes('-') ? word.split('-') : [...word]).map((fret) => (/\d/.test(fret) ? String(Number(fret) + steps) : fret));
+    return frets.join(frets.some((fret) => fret.length > 1) ? '-' : '');
+  }
+  if (!NAME.test(word)) return word;
+  return word.replace(ROOT, (_, before: string, letter: string, sign: string) => {
+    const note = SHARP_NAMES.indexOf(letter) + (sign === '#' ? 1 : sign ? -1 : 0) + steps;
+    return before + (flats ? FLAT_NAMES : SHARP_NAMES)[((note % 12) + 12) % 12];
+  });
+}
+
 /** Corrects every chord on a line. Each keeps its column unless the one before needs the room. */
 export function correctChordLine(text: string): string {
   let out = '';

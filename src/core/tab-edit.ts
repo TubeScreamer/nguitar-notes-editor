@@ -1,4 +1,4 @@
-import { correctChord } from './chords';
+import { correctChord, prefersFlats, shapeFrets, transposeChord } from './chords';
 import type { Place, Tab } from './song';
 import { LANES, emptyColumn, hasNotes, isBlank, isSign, type Cell, type Column } from './tab';
 
@@ -16,6 +16,8 @@ function writeAt(column: Column, row: number, value: string): void {
   else column.notes[row] = value;
 }
 
+const correctChords = (text: string) => text.trim().split(/\s+/).map(correctChord).join(' ');
+
 /** Keeps one empty column at the end, where typing goes on. */
 export function keepOpenEnd(tab: Tab): void {
   const last = tab.columns.at(-1);
@@ -25,7 +27,7 @@ export function keepOpenEnd(tab: Tab): void {
 /** Corrects the chord above the current note once the owner moves away from it. */
 export function tidyChord(tab: Tab): void {
   const cell = tab.columns[tab.cursor.column];
-  if (tab.cursor.row === CHORD_ROW && cell && !isSign(cell)) cell.chord = cell.chord.trim().split(/\s+/).map(correctChord).join(' ');
+  if (tab.cursor.row === CHORD_ROW && cell && !isSign(cell)) cell.chord = correctChords(cell.chord);
 }
 
 /** Puts the cursor somewhere else, and ends a selection. */
@@ -205,6 +207,27 @@ export function deleteHere(tab: Tab): void {
   else writeAt(cell, cursor.row, '');
   cursor.fresh = true;
   keepOpenEnd(tab);
+}
+
+/** The columns with every fret and every chord above them some half steps higher, or what makes that impossible. */
+export function transposed(tab: Tab, steps: number): Cell[] | string {
+  const cells = tab.columns.map((cell) => (isSign(cell) ? cell : { ...cell, chord: correctChords(cell.chord) }));
+  const columns = cells.filter((cell): cell is Column => !isSign(cell));
+  const chords = columns.flatMap(({ chord }) => chord.split(' ').filter(Boolean));
+  const frets = [...columns.flatMap(({ notes }) => notes.join(' ').match(/\d+/g) ?? []).map(Number), ...chords.flatMap(shapeFrets)];
+  if (!frets.length && !chords.length) return 'There are no notes in this tab to transpose yet.';
+  if (frets.some((fret) => fret + steps < 0)) return 'This tab cannot go lower: it has an open string (0).';
+  if (frets.some((fret) => fret + steps > HIGHEST_FRET)) return `This tab cannot go higher: fret ${HIGHEST_FRET} is the last one.`;
+  const flats = prefersFlats(chords);
+  return cells.map((cell) =>
+    isSign(cell)
+      ? cell
+      : {
+          ...cell,
+          notes: cell.notes.map((note) => note.replace(/\d+/g, (fret) => String(Number(fret) + steps))),
+          chord: cell.chord.split(' ').map((chord) => transposeChord(chord, steps, flats)).join(' '),
+        },
+  );
 }
 
 /** Selects the bar the cursor is in. */

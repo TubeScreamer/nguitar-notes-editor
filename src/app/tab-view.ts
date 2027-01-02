@@ -1,7 +1,7 @@
 import { escapeHtml as esc } from '../core/output';
 import { MAX_WIDTH, MIN_WIDTH } from '../core/session';
 import { LANES, DOC_WIDTH, NO_LIMIT, countLabel, isBlank, isSign, laneText, layout, noteWidth, room, written, type Cell, type Row } from '../core/tab';
-import { FIRST_ROW, LAST_ROW, cutCells, deleteHere, enterKey, eraseBack, goAbove, goBackDown, goTo, insertColumn, keepOpenEnd, leaveGap, moveOn, pressFret, readAt, selectBar, selectedRange, tidyChord, toggleEffect } from '../core/tab-edit';
+import { FIRST_ROW, LAST_ROW, cutCells, deleteHere, enterKey, eraseBack, goAbove, goBackDown, goTo, insertColumn, keepOpenEnd, leaveGap, moveOn, pressFret, readAt, selectBar, selectedRange, tidyChord, toggleEffect, transposed } from '../core/tab-edit';
 import { stringNames } from '../core/tunings';
 import { line, type Place, type Tab } from '../core/song';
 import { copyTab } from './clipboard';
@@ -72,9 +72,21 @@ const BLOCK_ACTIONS: Record<string, { name: string; act: (index: number) => void
     },
   },
 };
-const BLOCK_BAR = `<div class="block-bar"><div role="group" aria-label="Whole tab">${Object.entries(BLOCK_ACTIONS)
-  .map(([action, { name }]) => `<button class="button square" tabindex="-1" data-block="${action}" aria-label="${name}" data-tip="${name}">${icon(action)}</button>`)
-  .join('')}</div></div>`;
+const barButton = (sign: string, name: string, data: string) => `<button class="button square" tabindex="-1" ${data} aria-label="${name}" data-tip="${name}">${icon(sign)}</button>`;
+const BLOCK_BAR = `<div class="block-bar"><div role="group" aria-label="Whole tab">
+  <span>Transpose</span>${barButton('up', 'Up a half step', 'data-steps="1"')}${barButton('down', 'Down a half step', 'data-steps="-1"')}<span class="divider"></span>
+  ${Object.entries(BLOCK_ACTIONS).map(([action, { name }]) => barButton(action, name, `data-block="${action}"`)).join('')}</div></div>`;
+
+/** Leaves the page where it is, so that the next click hits the same button. */
+function transpose(index: number, steps: number): void {
+  const columns = transposed(tabAt(index), steps);
+  if (typeof columns === 'string') return toast(columns);
+  remember();
+  tabAt(index).columns = columns;
+  paintTab(index);
+  changed();
+  elementOf(index)!.focus({ preventScroll: true });
+}
 
 interface RowLook {
   open: boolean;
@@ -235,11 +247,12 @@ export function useTabButton(event: MouseEvent): void {
   const button = (event.target as Element).closest<HTMLElement>('button');
   if (!button || blocks()[index]?.type !== 'tab' || state.selection) return;
   const tab = tabAt(index);
-  const { key, effect, width, fret, string, stack, neck, block } = button.dataset;
+  const { key, effect, width, fret, string, stack, neck, block, steps } = button.dataset;
   if (block) {
     if (event.detail < 2) BLOCK_ACTIONS[block].act(index); // the second click of two could hit the next tab
     return;
   }
+  if (steps) return transpose(index, Number(steps));
   if (width !== undefined) {
     remember();
     const now = tab.width || fittingWidth();

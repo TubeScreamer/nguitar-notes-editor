@@ -137,6 +137,7 @@ No tool the owner tried covered both halves.
 - R48. The File menu shows the version and updates to the latest one without a terminal, keeping the open song. An update that fails or does not start leaves the editor as it was. Nothing is downloaded unless the owner asks.
 - R49. Enter on a chord line starts another chord line. It becomes text, as typed, once its first word shows that it holds no chords. An empty chord line shows no suggestion.
 - R50. The tab the cursor is in has a small bar in its top right corner that copies, cuts or deletes the whole tab with the mouse. Undo brings a deleted tab back.
+- R51. Two arrows in the same bar transpose the whole tab up or down by a half step: every fret, also inside techniques, and every chord name and fingering above it. Names get sharps, or flats where the tab already has flats only. A tab that would go below the open string or above fret 24 stays as it is and the editor says why.
 
 ### Key Flows
 
