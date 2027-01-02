@@ -251,3 +251,46 @@ test('the bar stays in sight in the corner of a very long tab, and says what its
   await page.getByRole('button', { name: 'Delete the whole tab' }).hover();
   await expect(page.locator('#tip')).toHaveText('Delete the whole tab');
 });
+
+test('the arrows in the corner transpose the whole tab, and Undo goes back', async ({ editor, page }) => {
+  await startTab(editor);
+  await editor.keys('5h7', 'c', 'am', 'Enter', '9', 'ArrowDown', '8');
+  const before = await editor.text();
+  const up = page.getByRole('button', { name: 'Up a half step' });
+  await up.dblclick(); // quick clicks all count
+  await up.click();
+  const text = await editor.text();
+  expect(text).toContain('Cm');
+  expect(text).toContain('G|-8h10-12-');
+  expect(text).toContain('D|------11-');
+  await page.getByRole('button', { name: 'Down a half step' }).click();
+  expect(await editor.text()).toContain('G|-7h9-11-');
+  for (let i = 0; i < 4; i++) await editor.headerButton('Undo').click();
+  expect(await editor.text()).toBe(before);
+});
+
+test('a tab with an open string does not go lower, and says why', async ({ editor, page }) => {
+  await startTab(editor);
+  await editor.keys('1', 'Space', '5');
+  const down = page.getByRole('button', { name: 'Down a half step' });
+  await down.click();
+  expect(await notes(editor)).toBe('G|-0-4');
+  await down.click();
+  await expect(page.locator('#toast')).toContainText('open string');
+  expect(await notes(editor)).toBe('G|-0-4');
+  await editor.headerButton('Undo').click(); // the refused step left nothing to undo
+  expect(await notes(editor)).toBe('G|-1-5');
+});
+
+test('transposing keeps the arrows under the mouse and the cursor in the tab', async ({ editor, page }) => {
+  await startTab(editor);
+  for (let i = 0; i < 3; i++) await editor.tool('Narrower').click();
+  await editor.keys('9'.repeat(90));
+  const up = page.getByRole('button', { name: 'Up a half step' });
+  await up.scrollIntoViewIfNeeded();
+  const before = await up.boundingBox();
+  await up.click(); // 9 becomes 10, so the tab gets more rows
+  expect(await up.boundingBox()).toEqual(before);
+  await editor.keys('Space', '5');
+  expect(await editor.string(1)).toMatch(/10-(-*)5/);
+});

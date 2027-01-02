@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { newTab, type Tab } from '../../src/core/song';
 import { emptyColumn, isSign, written } from '../../src/core/tab';
-import { copyCells, cutCells, deleteHere, enterKey, eraseBack, goAbove, goBackDown, goTo, leaveGap, moveOn, pasteCells, pressFret, selectBar, selectedRange, toggleEffect } from '../../src/core/tab-edit';
+import { copyCells, cutCells, deleteHere, enterKey, eraseBack, goAbove, goBackDown, goTo, leaveGap, moveOn, pasteCells, pressFret, selectBar, selectedRange, toggleEffect, transposed } from '../../src/core/tab-edit';
 
 /** Types on the G string. A space moves on to the next column, as in the editor. */
 function typed(keys: string, tab: Tab = newTab(68)): Tab {
@@ -157,4 +157,45 @@ test('a copied bar keeps its chord, its effect and its bar line', () => {
   pasteCells(other, copyCells(tab));
   expect(onString(other, 2)).toBe('5 7 | 9 |');
   expect(other.columns[0]).toMatchObject({ chord: 'Am', effect: '~' });
+});
+
+/** The tab some half steps higher or lower. */
+function moved(tab: Tab, steps: number): Tab {
+  const columns = transposed(tab, steps);
+  if (typeof columns === 'string') throw new Error(columns);
+  return { ...tab, columns };
+}
+
+test('transposing moves every fret, also inside techniques, and nothing else', () => {
+  const tab = typed('5h7|7b9r7 x 9/12');
+  tab.repeat = 4;
+  Object.assign(tab.columns[0], { chord: 'Am', text: 'Riff 2', effect: 'P.S.' });
+  const up = moved(tab, 1);
+  expect(onString(up, 2)).toBe('6h8 | 8b10r8 x 10/13');
+  expect(up.columns[0]).toMatchObject({ chord: 'A#m', text: 'Riff 2', effect: 'P.S.' });
+  expect(up.repeat).toBe(4);
+  expect(onString(moved(tab, -5), 2)).toBe('0h2 | 2b4r2 x 4/7');
+  expect(onString(tab, 2)).toBe('5h7 | 7b9r7 x 9/12'); // the tab itself is left alone
+});
+
+test('up and down again gives the same tab', () => {
+  const tab = typed('9 10b12|0 3');
+  Object.assign(tab.columns[0], { chord: 'x35553 D/F#' });
+  expect(moved(moved(tab, 1), -1).columns).toEqual(tab.columns);
+});
+
+test('a chord above a tab that is still being typed is corrected and moved', () => {
+  const tab = typed('5');
+  Object.assign(tab.columns[0], { chord: 'am' });
+  expect(moved(tab, 2).columns[0]).toMatchObject({ chord: 'Bm' });
+});
+
+test('a tab that would run off the neck is not transposed', () => {
+  expect(transposed(typed('5 0 7'), -1)).toContain('open string');
+  expect(transposed(typed('7h9'), -8)).toContain('open string');
+  expect(transposed(typed('12 24'), 1)).toContain('fret 24');
+  const shape = typed('5');
+  Object.assign(shape.columns[0], { chord: 'x02210' });
+  expect(transposed(shape, -1)).toContain('open string');
+  expect(transposed(newTab(68), 1)).toContain('no notes');
 });

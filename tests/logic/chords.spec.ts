@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { correctChord, correctChordLine, correctWhileTyping, isChordLine, jumpAhead, keepChordsInPlace, notChords } from '../../src/core/chords';
+import { correctChord, correctChordLine, correctWhileTyping, isChordLine, jumpAhead, keepChordsInPlace, notChords, prefersFlats, shapeFrets, transposeChord } from '../../src/core/chords';
 import { correctPart, isPart } from '../../src/core/parts';
 
 const corrected: [typed: string, chord: string][] = [
@@ -53,6 +53,30 @@ test('the Tab key jumps ahead and does not push later chords away when there is 
   expect(jumpAhead('am', 2, 2)).toEqual({ text: 'Am  ', caret: 4 });
   expect(jumpAhead('Am          F', 2, 2)).toEqual({ text: 'Am          F', caret: 4 });
   expect(jumpAhead('cM7', 3, 3)).toEqual({ text: 'Cmaj7   ', caret: 8 });
+});
+
+const moved: [chord: string, steps: number, result: string][] = [
+  ['Am', 2, 'Bm'], ['C', -1, 'B'], ['B', 1, 'C'], ['G#m7', 1, 'Am7'], ['Bb', 1, 'B'], ['Cb', 0, 'B'], ['E', 12, 'E'], ['A', -14, 'G'],
+  ['D/F#', 1, 'D#/G'], ['C6/9', 2, 'D6/9'], ['F#m7b5/C#', 1, 'Gm7b5/D'], ['Dsus2', 2, 'Esus2'], ['C7#9', 2, 'D7#9'],
+  ['x35553', 2, 'x57775'], ['x3555x', 7, 'x-10-12-12-12-x'], ['x-10-12-12-11-x', -5, 'x5776x'], ['x02210', 1, 'x13321'],
+  ['N.C.', 2, 'N.C.'], ['|', 2, '|'], ['*4', 2, '*4'], ['slowly', 2, 'slowly'],
+];
+for (const [chord, steps, result] of moved)
+  test(`${chord} moved by ${steps} is ${result}`, () => expect(transposeChord(chord, steps, false)).toBe(result));
+
+test('moved chords get flats only where the song writes flats', () => {
+  expect(transposeChord('A', 1, true)).toBe('Bb');
+  expect(transposeChord('C/E', -1, true)).toBe('B/Eb');
+  expect(prefersFlats(['Bb', 'F', 'Gm'])).toBe(true);
+  expect(prefersFlats(['Bb', 'F#'])).toBe(false);
+  expect(prefersFlats(['F', 'C#m7b5'])).toBe(false); // the b is not in the name of the note
+  expect(prefersFlats(['Am7b5', 'D'])).toBe(false);
+});
+
+test('a fingering tells its frets, a chord name has none', () => {
+  expect(shapeFrets('x02210')).toEqual([0, 2, 2, 1, 0]);
+  expect(shapeFrets('x-10-12-12-11-x')).toEqual([10, 12, 12, 11]);
+  expect(shapeFrets('C6/9')).toEqual([]);
 });
 
 test('part names become headings', () => {
